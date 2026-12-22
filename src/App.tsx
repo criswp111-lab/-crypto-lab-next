@@ -67,7 +67,7 @@ export default function App() {
     const rawTime = timeScale.coordinateToTime(x);
     const rawPrice = seriesRef.current.coordinateToPrice(y);
     if (rawTime === null || rawPrice === null) return null;
-    const t = typeof rawTime === 'number' ? rawTime : Math.floor(Date.UTC(rawTime.year, rawTime.month - 1, rawTime.day) / 1000);
+    const t = typeof rawTime === 'number' ? rawTime : typeof rawTime === 'string' ? Math.floor(Date.parse(rawTime + 'T00:00:00Z') / 1000) : Math.floor(Date.UTC(rawTime.year, rawTime.month - 1, rawTime.day) / 1000);
     let p = rawPrice;
     if (magnetEnabled && candles.length) {
       const nearest = candles.reduce((best, candle) => Math.abs(candle.time - t) < Math.abs(best.time - t) ? candle : best, candles[0]);
