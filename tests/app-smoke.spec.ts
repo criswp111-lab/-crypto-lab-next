@@ -88,3 +88,18 @@ test('cria desenho ancorado no gráfico e permite editar sua posição', async (
   await expect.poll(async () => Number(await line.getAttribute('x1'))).not.toBe(originalX1);
   await expect.poll(async () => Number(await line.getAttribute('y1'))).not.toBe(originalY1);
 });
+
+
+test('usa a tela inteira como espaço principal do gráfico', async ({ page }) => {
+  const viewport = page.viewportSize();
+  const shell = await page.locator('.app-shell').boundingBox();
+  const chart = await page.locator('.chart-section').boundingBox();
+  expect(viewport).not.toBeNull();
+  expect(shell).not.toBeNull();
+  expect(chart).not.toBeNull();
+  if (!viewport || !shell || !chart) throw new Error('Layout principal não encontrado');
+  expect(shell.height).toBeGreaterThanOrEqual(viewport.height - 2);
+  expect(chart.height).toBeGreaterThan(viewport.height * 0.45);
+  await page.getByRole('button', { name: 'Replay' }).click();
+  await expect(page.getByText(/Replay educacional/)).toBeVisible();
+});
