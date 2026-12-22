@@ -114,14 +114,14 @@ export default function App() {
       price: last.close,
       color: last.close >= last.open ? '#16c784' : '#ea3943',
       lineWidth: 1,
-      lineStyle: 0,
+      lineStyle: 1,
       axisLabelVisible: true,
-      title: `FECHA ${countdown}`
+      title: countdown
     });
   }, [candles]);
 
   useEffect(() => {
-    priceLineRef.current?.applyOptions({ title: `FECHA ${countdown}` });
+    priceLineRef.current?.applyOptions({ title: countdown });
   }, [countdown]);
 
   function applySymbol() {
@@ -145,7 +145,7 @@ export default function App() {
     <section className="chart-section">
       <div className="chart-heading"><div><span className="eyebrow">GRÁFICO DE VELAS</span><strong>{symbol} · {interval}</strong></div><button className="icon-btn" aria-label="Tela cheia"><Maximize2 size={17}/></button></div>
       <div className="chart-wrap"><div ref={chartHost} className="chart" />{error && <div className="chart-message">{error}</div>}</div>
-      <div className="chart-footer"><span className="status-dot"/>{status}<span className="candle-countdown">FECHAMENTO <b>{countdown}</b></span></div>
+      <div className="chart-footer"><span className="status-dot"/>{status}</div>
     </section>
     <nav className="tool-dock">
       <button className="selected"><CandlestickChart/><span>Gráfico</span></button>
