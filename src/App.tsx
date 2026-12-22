@@ -8,7 +8,13 @@ type CandleSeriesApi = {
   setData: (items: unknown[]) => void;
   createPriceLine: (options: Record<string, unknown>) => PriceLine;
   removePriceLine: (line: PriceLine) => void;
+  coordinateToPrice: (coordinate: number) => number | null;
+  priceToCoordinate: (price: number) => number | null;
 };
+type Drawing = { tool: string; t1: number; p1: number; t2: number; p2: number };
+type DataPoint = { t: number; p: number };
+type DragState = { index: number; start: DataPoint; original: Drawing };
+
 
 const INTERVAL_SECONDS: Record<string, number> = {
   '1m': 60, '5m': 300, '15m': 900, '1h': 3600, '4h': 14400, '1d': 86400
@@ -30,6 +36,9 @@ export default function App() {
   const seriesRef = useRef<CandleSeriesApi | null>(null);
   const priceLineRef = useRef<PriceLine | null>(null);
   const volumeSeriesRef = useRef<{setData:(items:unknown[])=>void}|null>(null);
+  const dragRef = useRef<DragState | null>(null);
+  const [selectedDrawing, setSelectedDrawing] = useState<number | null>(null);
+  const [overlayVersion, setOverlayVersion] = useState(0);
   const [symbol, setSymbol] = useState('BTCUSDT');
   const [query, setQuery] = useState('BTCUSDT');
   const [interval, setInterval] = useState('1m');
@@ -40,8 +49,8 @@ export default function App() {
   const [drawingTool, setDrawingTool] = useState('cursor');
   const [magnetEnabled, setMagnetEnabled] = useState(false);
   const [activeDock, setActiveDock] = useState('Gráfico');
-  const [drawings, setDrawings] = useState<Array<{tool:string,x1:number,y1:number,x2:number,y2:number}>>([]);
-  const [draft, setDraft] = useState<{x1:number,y1:number,x2:number,y2:number}|null>(null);
+  const [drawings, setDrawings] = useState<Drawing[]>([]);
+  const [draft, setDraft] = useState<Drawing | null>(null);
   const [editorCode, setEditorCode] = useState('// Escreva aqui seu indicador JavaScript\\n');
   const [replayIndex, setReplayIndex] = useState(0);
   const [replayRunning, setReplayRunning] = useState(false);
@@ -49,28 +58,70 @@ export default function App() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [gridVisible, setGridVisible] = useState(true);
 
-  function drawingPoint(e: React.PointerEvent<HTMLDivElement>) {
-    const r = e.currentTarget.getBoundingClientRect();
-    return { x: Math.max(0, Math.min(r.width, e.clientX-r.left)), y: Math.max(0, Math.min(r.height, e.clientY-r.top)) };
+  function pointFromPointer(e: React.PointerEvent<SVGSVGElement | HTMLDivElement>): DataPoint | null {
+    const rect = chartHost.current?.getBoundingClientRect();
+    const timeScale = chart.current?.timeScale();
+    if (!rect || !timeScale || !seriesRef.current) return null;
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const rawTime = timeScale.coordinateToTime(x);
+    const rawPrice = seriesRef.current.coordinateToPrice(y);
+    if (rawTime === null || rawPrice === null) return null;
+    const t = typeof rawTime === 'number' ? rawTime : Math.floor(Date.UTC(rawTime.year, rawTime.month - 1, rawTime.day) / 1000);
+    let p = rawPrice;
+    if (magnetEnabled && candles.length) {
+      const nearest = candles.reduce((best, candle) => Math.abs(candle.time - t) < Math.abs(best.time - t) ? candle : best, candles[0]);
+      const prices = [nearest.open, nearest.high, nearest.low, nearest.close];
+      p = prices.reduce((best, value) => Math.abs(value - rawPrice) < Math.abs(best - rawPrice) ? value : best, prices[0]);
+      return { t: nearest.time, p };
+    }
+    return { t, p };
   }
+
   function startDrawing(e: React.PointerEvent<HTMLDivElement>) {
     if (drawingTool === 'cursor') return;
+    const point = pointFromPointer(e);
+    if (!point) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    const p = drawingPoint(e);
-    setDraft({x1:p.x,y1:p.y,x2:p.x,y2:p.y});
+    setSelectedDrawing(null);
+    setDraft({ tool: drawingTool, t1: point.t, p1: point.p, t2: point.t, p2: point.p });
   }
   function moveDrawing(e: React.PointerEvent<HTMLDivElement>) {
     if (!draft) return;
-    const p = drawingPoint(e);
-    setDraft(v => v ? {...v,x2:p.x,y2:p.y} : null);
+    const point = pointFromPointer(e);
+    if (!point) return;
+    setDraft(v => v ? { ...v, t2: point.t, p2: point.p } : null);
   }
   function finishDrawing(e: React.PointerEvent<HTMLDivElement>) {
     if (!draft) return;
-    const p = drawingPoint(e);
-    setDrawings(v => [...v,{tool:drawingTool,...draft,x2:p.x,y2:p.y}]);
+    const point = pointFromPointer(e);
+    if (point) setDrawings(v => [...v, { ...draft, t2: point.t, p2: point.p }]);
     setDraft(null);
   }
+  function beginEdit(e: React.PointerEvent<SVGElement>, index: number) {
+    if (drawingTool !== 'cursor') return;
+    const point = pointFromPointer(e as React.PointerEvent<SVGSVGElement>);
+    const drawing = drawings[index];
+    if (!point || !drawing) return;
+    e.preventDefault();
+    e.stopPropagation();
+    (e.currentTarget.ownerSVGElement ?? e.currentTarget).setPointerCapture(e.pointerId);
+    setSelectedDrawing(index);
+    dragRef.current = { index, start: point, original: drawing };
+  }
+  function moveEdit(e: React.PointerEvent<SVGSVGElement>) {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const point = pointFromPointer(e);
+    if (!point) return;
+    const dt = point.t - drag.start.t;
+    const dp = point.p - drag.start.p;
+    setDrawings(items => items.map((item, index) => index === drag.index
+      ? { ...drag.original, t1: drag.original.t1 + dt, t2: drag.original.t2 + dt, p1: drag.original.p1 + dp, p2: drag.original.p2 + dp }
+      : item));
+  }
+  function finishEdit() { dragRef.current = null; }
 
   useEffect(() => {
     if (!chartHost.current) return;
@@ -98,7 +149,12 @@ export default function App() {
     volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
     volumeSeriesRef.current = volumeSeries as unknown as {setData:(items:unknown[])=>void};
     chart.current = instance;
+    const refreshOverlay = () => setOverlayVersion(v => v + 1);
+    instance.timeScale().subscribeVisibleLogicalRangeChange(refreshOverlay);
+    instance.subscribeCrosshairMove(refreshOverlay);
     return () => {
+      instance.timeScale().unsubscribeVisibleLogicalRangeChange(refreshOverlay);
+      instance.unsubscribeCrosshairMove(refreshOverlay);
       if (priceLineRef.current) {
         seriesRef.current?.removePriceLine(priceLineRef.current);
         priceLineRef.current = null;
@@ -208,6 +264,7 @@ export default function App() {
     if (clean) setSymbol(clean);
   }
 
+  void overlayVersion;
   return <main className="app-shell">
     <header className="topbar">
       <div className="brand"><span className="brand-mark"><Activity size={18}/></span><span>CRYPTO <b>LAB</b></span><small>STUDY MODE</small></div>
@@ -234,21 +291,28 @@ export default function App() {
           <button type="button" className={drawingTool === 'fibonacci' ? 'active' : ''} title="Retração de Fibonacci" aria-label="Retração de Fibonacci" onClick={() => setDrawingTool('fibonacci')}><Waves/></button>
           <span className="drawing-separator"/>
           <button type="button" className={magnetEnabled ? 'active magnet-on' : ''} title={magnetEnabled ? 'Desativar ímã' : 'Ativar ímã'} aria-label="Alternar ímã" aria-pressed={magnetEnabled} onClick={() => setMagnetEnabled(v => !v)}><Magnet/></button>
-          <button type="button" title="Apagar todos os desenhos" aria-label="Apagar desenhos" onClick={() => { setDrawings([]); setDraft(null); }}><Trash2/></button>
+          <button type="button" title="Apagar todos os desenhos" aria-label="Apagar desenhos" onClick={() => { setDrawings([]); setDraft(null); setSelectedDrawing(null); dragRef.current = null; }}><Trash2/></button>
         </div>
         <div ref={chartHost} className="chart" />
-        <svg className="drawing-layer" aria-label="Desenhos do gráfico">
-          {[...drawings,...(draft ? [{tool:drawingTool,...draft}] : [])].map((d,i) => {
-            const x=Math.min(d.x1,d.x2), y=Math.min(d.y1,d.y2), w=Math.abs(d.x2-d.x1), h=Math.abs(d.y2-d.y1);
-            if(d.tool==='horizontal') return <line key={i} x1="0" x2="100%" y1={d.y1} y2={d.y1} stroke="#f5c451" strokeWidth="1.5" />;
-            if(d.tool==='vertical') return <line key={i} x1={d.x1} x2={d.x1} y1="0" y2="100%" stroke="#f5c451" strokeWidth="1.5" />;
-            if(d.tool==='rectangle') return <rect key={i} x={x} y={y} width={Math.max(w,1)} height={Math.max(h,1)} fill="rgba(245,196,81,.08)" stroke="#f5c451" strokeWidth="1.5"/>;
-            if(d.tool==='fibonacci') return <g key={i}>{[0,.236,.382,.5,.618,.786,1].map((n,j)=><line key={j} x1={d.x1} x2={d.x2} y1={d.y1+(d.y2-d.y1)*n} y2={d.y1+(d.y2-d.y1)*n} stroke="#b89cff" strokeWidth="1" strokeDasharray="4 3"/>)}</g>;
-            return <line key={i} x1={d.x1} y1={d.y1} x2={d.x2} y2={d.y2} stroke="#f5c451" strokeWidth="1.7"/>;
+        <svg className="drawing-layer" aria-label="Desenhos do gráfico" onPointerMove={moveEdit} onPointerUp={finishEdit} onPointerCancel={finishEdit}>
+          {[...drawings,...(draft ? [draft] : [])].map((d,i) => {
+            const ts = chart.current?.timeScale();
+            const x1 = ts?.timeToCoordinate(d.t1 as UTCTimestamp) ?? null;
+            const x2 = ts?.timeToCoordinate(d.t2 as UTCTimestamp) ?? null;
+            const y1 = seriesRef.current?.priceToCoordinate(d.p1) ?? null;
+            const y2 = seriesRef.current?.priceToCoordinate(d.p2) ?? null;
+            if (x1 === null || x2 === null || y1 === null || y2 === null) return null;
+            const selected = selectedDrawing === i;
+            const common = { stroke: selected ? '#ffffff' : '#f5c451', strokeWidth: selected ? 2.5 : 1.6, onPointerDown: (e: React.PointerEvent<SVGElement>) => beginEdit(e, i), style: { pointerEvents: 'stroke' as const, cursor: drawingTool === 'cursor' ? 'move' : 'crosshair' } };
+            if(d.tool==='horizontal') return <line key={i} x1="0" x2="100%" y1={y1} y2={y1} {...common}/>;
+            if(d.tool==='vertical') return <line key={i} x1={x1} x2={x1} y1="0" y2="100%" {...common}/>;
+            if(d.tool==='rectangle') return <rect key={i} x={Math.min(x1,x2)} y={Math.min(y1,y2)} width={Math.max(Math.abs(x2-x1),1)} height={Math.max(Math.abs(y2-y1),1)} fill="rgba(245,196,81,.08)" {...common} style={{...common.style,pointerEvents:'all'}}/>;
+            if(d.tool==='fibonacci') return <g key={i}>{[0,.236,.382,.5,.618,.786,1].map((n,j)=><line key={j} x1={x1} x2={x2} y1={y1+(y2-y1)*n} y2={y1+(y2-y1)*n} {...common}/>)}</g>;
+            return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} {...common}/>;
           })}
         </svg>
         <div className="drawing-input" style={{pointerEvents:drawingTool==='cursor'?'none':'auto'}} onPointerDown={startDrawing} onPointerMove={moveDrawing} onPointerUp={finishDrawing} onPointerCancel={()=>setDraft(null)} />
-        <div className="drawing-mode">{drawingTool === 'cursor' ? 'CURSOR' : ({trend:'LINHA DE TENDÊNCIA',horizontal:'LINHA HORIZONTAL',vertical:'LINHA VERTICAL',rectangle:'RETÂNGULO',fibonacci:'FIBONACCI'} as Record<string,string>)[drawingTool]}</div>
+        <div className="drawing-mode">{drawingTool === 'cursor' ? (selectedDrawing === null ? 'SELECIONE UM DESENHO' : 'ARRASTE PARA MOVER') : ({trend:'LINHA DE TENDÊNCIA',horizontal:'LINHA HORIZONTAL',vertical:'LINHA VERTICAL',rectangle:'RETÂNGULO',fibonacci:'FIBONACCI'} as Record<string,string>)[drawingTool]}</div>
         {error && <div className="chart-message">{error}</div>}
       </div>
       <div className="chart-footer"><span className="status-dot"/>{status}</div>
