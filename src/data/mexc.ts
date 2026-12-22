@@ -6,19 +6,48 @@ export type Candle = {
   close: number;
 };
 
-const BASE_URL = 'https://api.mexc.com/api/v3';
+const DATA_PROXY = 'https://crypto-lab-market-data.criswp111.workers.dev/api/klines';
 
 export async function fetchKlines(symbol = 'BTCUSDT', interval = '1m', limit = 500): Promise<Candle[]> {
-  const url = new URL(`${BASE_URL}/klines`);
+  const url = new URL(DATA_PROXY);
   url.search = new URLSearchParams({ symbol, interval, limit: String(limit) }).toString();
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`MEXC respondeu HTTP ${response.status}`);
-  const rows: (string | number)[][] = await response.json();
-  return rows.map((row) => ({
-    time: Math.floor(Number(row[0]) / 1000),
-    open: Number(row[1]),
-    high: Number(row[2]),
-    low: Number(row[3]),
-    close: Number(row[4])
-  })).filter((candle) => Number.isFinite(candle.time) && Number.isFinite(candle.close));
+
+  const response = await fetch(url.toString(), {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    cache: 'no-store'
+  });
+
+  if (!response.ok) {
+    let detail = '';
+    try {
+      const body = await response.json();
+      detail = typeof body?.msg === 'string' ? body.msg : typeof body?.error === 'string' ? body.error : '';
+    } catch {
+      // Keep the HTTP status as the primary diagnostic.
+    }
+    throw new Error(detail || `Servidor de dados respondeu HTTP ${response.status}`);
+  }
+
+  const rows: unknown = await response.json();
+  if (!Array.isArray(rows)) {
+    throw new Error('A MEXC não retornou uma lista de candles válida.');
+  }
+
+  const candles = rows.map((row): Candle | null => {
+    if (!Array.isArray(row) || row.length < 5) return null;
+    const time = Math.floor(Number(row[0]) / 1000);
+    const open = Number(row[1]);
+    const high = Number(row[2]);
+    const low = Number(row[3]);
+    const close = Number(row[4]);
+    if (![time, open, high, low, close].every(Number.isFinite) || time <= 0) return null;
+    return { time, open, high, low, close };
+  }).filter((candle): candle is Candle => candle !== null);
+
+  if (candles.length === 0) {
+    throw new Error('A MEXC respondeu, mas não enviou candles para este ativo e período.');
+  }
+
+  return candles;
 }
