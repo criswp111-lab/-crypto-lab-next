@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createChart, CandlestickSeries, HistogramSeries, type IChartApi, type UTCTimestamp } from 'lightweight-charts';
-import { Activity, CandlestickChart, Code2, Maximize2, RotateCcw, Search, Settings2, Volume2, MousePointer2, TrendingUp, Minus, MoveVertical, Square, Waves, Magnet, Trash2 } from 'lucide-react';
+import { Activity, CandlestickChart, Code2, Maximize2, RotateCcw, Search, Settings2, Volume2, MousePointer2, TrendingUp, Minus, MoveVertical, Square, Waves, Magnet, Trash2, Bot, Send } from 'lucide-react';
 import { fetchKlines, type Candle } from './data/mexc';
 
 type PriceLine = { applyOptions: (options: { title?: string }) => void };
@@ -59,6 +59,10 @@ export default function App() {
   const [replayActive, setReplayActive] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [gridVisible, setGridVisible] = useState(true);
+  const [assistantBusy, setAssistantBusy] = useState(false);
+  const [assistantReport, setAssistantReport] = useState('');
+  const [assistantError, setAssistantError] = useState('');
+  const [assistantConsent, setAssistantConsent] = useState(false);
 
   function syncPlotLayer() {
     const host = chartHost.current;
@@ -281,6 +285,22 @@ export default function App() {
     }
   }
 
+  async function analyzeChart() {
+    if (!assistantConsent) { setAssistantError('Marque a autorização para enviar a captura e os dados técnicos.'); return; }
+    if (!chart.current) { setAssistantError('O gráfico ainda não está pronto.'); return; }
+    setAssistantBusy(true); setAssistantError(''); setAssistantReport('');
+    try {
+      const canvas = chart.current.takeScreenshot();
+      const screenshot = canvas.toDataURL('image/jpeg', 0.72);
+      const context = { symbol, interval, status, drawingTool, magnetEnabled, candleCount: candles.length, replayActive, replayIndex, error: error || null, viewport: { width: chartHost.current?.clientWidth ?? 0, height: chartHost.current?.clientHeight ?? 0 }, drawings: drawings.map(d => ({tool:d.tool,t1:d.t1,p1:d.p1,t2:d.t2,p2:d.p2})) };
+      const response = await fetch('https://crypto-lab-market-data.criswp111.workers.dev/api/assistant', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ screenshot, context }) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || `Falha na análise (${response.status})`);
+      setAssistantReport(payload.analysis || 'A análise não retornou conteúdo.');
+    } catch (e) { setAssistantError(e instanceof Error ? e.message : 'Não foi possível analisar o gráfico.'); }
+    finally { setAssistantBusy(false); }
+  }
+
   function applySymbol() {
     const clean = query.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (clean) setSymbol(clean);
@@ -345,7 +365,8 @@ export default function App() {
         {name:'Replay',icon:<RotateCcw/>},
         {name:'Indicadores',icon:<Activity/>},
         {name:'Volume Lab',icon:<Volume2/>},
-        {name:'Editor JS',icon:<Code2/>}
+        {name:'Editor JS',icon:<Code2/>},
+        {name:'Assistente IA',icon:<Bot/>}
       ].map(item=><button key={item.name} className={activeDock===item.name?'selected':''} onClick={()=>setActiveDock(item.name)}>{item.icon}<span>{item.name}</span></button>)}
     </nav>
     {activeDock!=='Gráfico' && <section className="dock-panel">
@@ -355,6 +376,15 @@ export default function App() {
       {activeDock==='Indicadores' && <div className="dock-panel-content"><p>Biblioteca de indicadores</p><div className="indicator-row"><span>RSI PRO (Base)</span><span className="dev-status">Em desenvolvimento</span></div><div className="indicator-row"><span>MA 200 + EMA 365</span><span className="dev-status">Em desenvolvimento</span></div><small>Os indicadores ainda não estão ligados ao gráfico nesta versão.</small></div>}
       {activeDock==='Volume Lab' && <div className="dock-panel-content"><p>Volume por candle · MEXC</p><strong>{candles.filter(c=>c.volume!==undefined).length ? candles.filter(c=>c.volume!==undefined).length + ' candles com volume' : 'Volume indisponível'}</strong><small>O histograma de volume aparece na faixa inferior do gráfico quando o feed retorna o campo de volume.</small></div>}
       {activeDock==='Editor JS' && <div className="dock-panel-content"><textarea value={editorCode} onChange={e=>setEditorCode(e.target.value)} spellCheck={false}/><small>Editor de rascunho. O código ainda não é executado como indicador.</small></div>}
+      {activeDock==='Assistente IA' && <div className="dock-panel-content assistant-panel">
+        <p><strong>Diagnóstico visual do CRYPTO LAB</strong></p>
+        <small>A IA analisa uma captura do gráfico e os dados técnicos desta tela. Ela não controla o aplicativo nem publica alterações no código.</small>
+        <label className="assistant-consent"><input type="checkbox" checked={assistantConsent} onChange={e=>setAssistantConsent(e.target.checked)}/> Autorizo enviar a captura atual do gráfico e os dados técnicos para análise pela IA.</label>
+        <button className="assistant-send" disabled={assistantBusy || !assistantConsent} onClick={analyzeChart}>{assistantBusy ? 'Analisando…' : <><Send size={15}/> Analisar gráfico</>}</button>
+        {assistantError && <div className="assistant-error">{assistantError}</div>}
+        {assistantReport && <div className="assistant-report"><strong>Relatório</strong><p>{assistantReport}</p></div>}
+        <small>O serviço de IA ainda precisa de uma chave de API configurada como segredo no Cloudflare. Nunca cole essa chave no aplicativo ou no GitHub.</small>
+      </div>}
     </section>}
     <footer className="disclaimer">
       <span>Ambiente de estudo e simulação · Sem execução de ordens</span>
