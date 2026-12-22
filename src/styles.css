@@ -9,3 +9,21 @@
 .drawing-separator{width:19px;height:1px;background:#2a3748;margin:2px 0}
 .drawing-mode{position:absolute;z-index:4;left:51px;top:13px;padding:4px 7px;border-radius:4px;background:rgba(13,21,32,.78);color:#8092a8;font-size:8px;letter-spacing:.7px;pointer-events:none}
 @media(max-width:420px){.drawing-toolbar{left:5px;width:33px;gap:4px}.drawing-toolbar button{width:26px;height:27px;flex-basis:27px}.drawing-mode{left:44px}}
+
+/* Interação real da camada de desenho e painéis inferiores */
+.drawing-layer{position:absolute;inset:0;width:100%;height:100%;z-index:3;overflow:visible;pointer-events:none}
+.drawing-input{position:absolute;inset:0;z-index:6;touch-action:none;cursor:crosshair}
+.drawing-toolbar{z-index:8}
+.drawing-mode{z-index:7}
+.dock-panel{margin:8px 12px 0;padding:12px;border:1px solid #263344;border-radius:9px;background:#0d1520;color:#dce5ef}
+.dock-panel-head{display:flex;align-items:center;justify-content:space-between;font-size:12px}
+.dock-panel-head button,.panel-actions button{border:1px solid #304156;border-radius:6px;background:#142131;color:#aebdd0;padding:6px 9px;font-size:10px}
+.dock-panel-content{display:flex;flex-direction:column;gap:9px;margin-top:10px;font-size:11px}
+.dock-panel-content p{margin:0;color:#9cacc0}
+.dock-panel-content small{color:#78899f;font-size:9px}
+.dock-panel-content input[type=range]{width:100%;accent-color:#31d49e}
+.panel-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.panel-actions span{margin-left:auto;color:#9cacc0;font-variant-numeric:tabular-nums}
+.indicator-row{display:flex;justify-content:space-between;align-items:center;padding:8px;border:1px solid #253246;border-radius:6px}
+.indicator-row badge{font-size:9px;color:#d8b76a}
+.dock-panel-content textarea{width:100%;min-height:130px;resize:vertical;border:1px solid #304156;border-radius:7px;background:#080e17;color:#b8e3ce;padding:9px;font:11px/1.5 ui-monospace,monospace}
