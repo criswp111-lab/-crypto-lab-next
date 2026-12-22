@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { createChart, CandlestickSeries, type IChartApi, type UTCTimestamp } from 'lightweight-charts';
+import { createChart, CandlestickSeries, HistogramSeries, type IChartApi, type UTCTimestamp } from 'lightweight-charts';
 import { Activity, CandlestickChart, Code2, Maximize2, RotateCcw, Search, Settings2, Volume2, MousePointer2, TrendingUp, Minus, MoveVertical, Square, Waves, Magnet, Trash2 } from 'lucide-react';
 import { fetchKlines, type Candle } from './data/mexc';
 
@@ -28,6 +28,7 @@ export default function App() {
   const chart = useRef<IChartApi | null>(null);
   const seriesRef = useRef<CandleSeriesApi | null>(null);
   const priceLineRef = useRef<PriceLine | null>(null);
+  const volumeSeriesRef = useRef<{setData:(items:unknown[])=>void}|null>(null);
   const [symbol, setSymbol] = useState('BTCUSDT');
   const [query, setQuery] = useState('BTCUSDT');
   const [interval, setInterval] = useState('1m');
@@ -43,6 +44,7 @@ export default function App() {
   const [editorCode, setEditorCode] = useState('// Escreva aqui seu indicador JavaScript\\n');
   const [replayIndex, setReplayIndex] = useState(0);
   const [replayRunning, setReplayRunning] = useState(false);
+  const [replayActive, setReplayActive] = useState(false);
 
   function drawingPoint(e: React.PointerEvent<HTMLDivElement>) {
     const r = e.currentTarget.getBoundingClientRect();
