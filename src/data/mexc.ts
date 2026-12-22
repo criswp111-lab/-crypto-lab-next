@@ -4,6 +4,7 @@ export type Candle = {
   high: number;
   low: number;
   close: number;
+  volume?: number;
 };
 
 const DATA_PROXY = 'https://crypto-lab-market-data.criswp111.workers.dev/api/klines';
@@ -41,8 +42,9 @@ export async function fetchKlines(symbol = 'BTCUSDT', interval = '1m', limit = 5
     const high = Number(row[2]);
     const low = Number(row[3]);
     const close = Number(row[4]);
+    const volume = Number(row[5]);
     if (![time, open, high, low, close].every(Number.isFinite) || time <= 0) return null;
-    return { time, open, high, low, close };
+    return { time, open, high, low, close, ...(Number.isFinite(volume) ? { volume } : {}) };
   }).filter((candle): candle is Candle => candle !== null);
 
   if (candles.length === 0) {
