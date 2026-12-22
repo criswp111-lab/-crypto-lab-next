@@ -11,6 +11,7 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(candles) })
   );
   await page.goto('/');
+  await page.getByRole('button', { name: 'Gráfico interno' }).click();
 });
 
 test('abre o laboratório e carrega candles no gráfico', async ({ page }) => {
@@ -102,4 +103,19 @@ test('usa a tela inteira como espaço principal do gráfico', async ({ page }) =
   expect(chart.height).toBeGreaterThan(viewport.height * 0.45);
   await page.getByRole('button', { name: 'Replay' }).click();
   await expect(page.getByText(/Replay educacional/)).toBeVisible();
+});
+
+
+test('abre CoinGlass Legend na aba Gráfico e mantém somente duas abas inferiores', async ({ page }) => {
+  await page.getByRole('button', { name: 'Voltar ao CoinGlass' }).click();
+  await expect(page.locator('iframe[title="CoinGlass Legend"]')).toHaveAttribute('src', 'https://www.coinglass.com/pt/legend/OjyUn3pU');
+  await expect(page.locator('.tool-dock button')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Monitor de Volume' })).toBeVisible();
+});
+
+test('abre o monitor de volume separado e lista candles carregados', async ({ page }) => {
+  await page.getByRole('button', { name: 'Monitor de Volume' }).click();
+  await expect(page.getByText('Monitor de Volume', { exact: true })).toBeVisible();
+  await expect(page.locator('.volume-list-row')).toHaveCount(12);
+  await expect(page.getByText('Candles analisados')).toBeVisible();
 });
