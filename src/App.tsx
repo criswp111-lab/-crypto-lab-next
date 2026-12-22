@@ -31,6 +31,8 @@ function formatCountdown(seconds: number) {
 
 export default function App() {
   const chartHost = useRef<HTMLDivElement>(null);
+  const drawingLayerRef = useRef<SVGSVGElement>(null);
+  const drawingInputRef = useRef<HTMLDivElement>(null);
   const chartSection = useRef<HTMLElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const seriesRef = useRef<CandleSeriesApi | null>(null);
@@ -58,8 +60,24 @@ export default function App() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [gridVisible, setGridVisible] = useState(true);
 
+  function syncPlotLayer() {
+    const host = chartHost.current;
+    const ts = chart.current?.timeScale() as unknown as { width: () => number; height: () => number } | undefined;
+    if (!host || !ts || !drawingLayerRef.current || !drawingInputRef.current) return;
+    const width = Math.max(0, Math.min(host.clientWidth, ts.width()));
+    const height = Math.max(0, host.clientHeight - ts.height());
+    for (const layer of [drawingLayerRef.current, drawingInputRef.current]) {
+      layer.style.left = '0px';
+      layer.style.top = '0px';
+      layer.style.right = 'auto';
+      layer.style.bottom = 'auto';
+      layer.style.width = `${width}px`;
+      layer.style.height = `${height}px`;
+    }
+  }
+
   function pointFromPointer(e: React.PointerEvent<SVGSVGElement | HTMLDivElement>): DataPoint | null {
-    const rect = chartHost.current?.getBoundingClientRect();
+    const rect = drawingInputRef.current?.getBoundingClientRect();
     const timeScale = chart.current?.timeScale();
     if (!rect || !timeScale || !seriesRef.current) return null;
     const x = e.clientX - rect.left;
@@ -149,10 +167,14 @@ export default function App() {
     volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
     volumeSeriesRef.current = volumeSeries as unknown as {setData:(items:unknown[])=>void};
     chart.current = instance;
-    const refreshOverlay = () => setOverlayVersion(v => v + 1);
+    const refreshOverlay = () => { syncPlotLayer(); setOverlayVersion(v => v + 1); };
+    const resizeObserver = new ResizeObserver(refreshOverlay);
+    resizeObserver.observe(chartHost.current);
+    requestAnimationFrame(refreshOverlay);
     instance.timeScale().subscribeVisibleLogicalRangeChange(refreshOverlay);
     instance.subscribeCrosshairMove(refreshOverlay);
     return () => {
+      resizeObserver.disconnect();
       instance.timeScale().unsubscribeVisibleLogicalRangeChange(refreshOverlay);
       instance.unsubscribeCrosshairMove(refreshOverlay);
       if (priceLineRef.current) {
@@ -294,7 +316,7 @@ export default function App() {
           <button type="button" title="Apagar todos os desenhos" aria-label="Apagar desenhos" onClick={() => { setDrawings([]); setDraft(null); setSelectedDrawing(null); dragRef.current = null; }}><Trash2/></button>
         </div>
         <div ref={chartHost} className="chart" />
-        <svg className="drawing-layer" aria-label="Desenhos do gráfico" onPointerMove={moveEdit} onPointerUp={finishEdit} onPointerCancel={finishEdit}>
+        <svg ref={drawingLayerRef} className="drawing-layer" aria-label="Desenhos do gráfico" onPointerMove={moveEdit} onPointerUp={finishEdit} onPointerCancel={finishEdit}>
           {[...drawings,...(draft ? [draft] : [])].map((d,i) => {
             const ts = chart.current?.timeScale();
             const x1 = ts?.timeToCoordinate(d.t1 as UTCTimestamp) ?? null;
@@ -311,7 +333,7 @@ export default function App() {
             return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} {...common}/>;
           })}
         </svg>
-        <div className="drawing-input" style={{pointerEvents:drawingTool==='cursor'?'none':'auto'}} onPointerDown={startDrawing} onPointerMove={moveDrawing} onPointerUp={finishDrawing} onPointerCancel={()=>setDraft(null)} />
+        <div ref={drawingInputRef} className="drawing-input" style={{pointerEvents:drawingTool==='cursor'?'none':'auto'}} onPointerDown={startDrawing} onPointerMove={moveDrawing} onPointerUp={finishDrawing} onPointerCancel={()=>setDraft(null)} />
         <div className="drawing-mode">{drawingTool === 'cursor' ? (selectedDrawing === null ? 'SELECIONE UM DESENHO' : 'ARRASTE PARA MOVER') : ({trend:'LINHA DE TENDÊNCIA',horizontal:'LINHA HORIZONTAL',vertical:'LINHA VERTICAL',rectangle:'RETÂNGULO',fibonacci:'FIBONACCI'} as Record<string,string>)[drawingTool]}</div>
         {error && <div className="chart-message">{error}</div>}
       </div>
