@@ -37,6 +37,35 @@ export default function App() {
   const [countdown, setCountdown] = useState('--:--');
   const [drawingTool, setDrawingTool] = useState('cursor');
   const [magnetEnabled, setMagnetEnabled] = useState(false);
+  const [activeDock, setActiveDock] = useState('Gráfico');
+  const [drawings, setDrawings] = useState<Array<{tool:string,x1:number,y1:number,x2:number,y2:number}>>([]);
+  const [draft, setDraft] = useState<{x1:number,y1:number,x2:number,y2:number}|null>(null);
+  const [editorCode, setEditorCode] = useState('// Escreva aqui seu indicador JavaScript\\n');
+  const [replayIndex, setReplayIndex] = useState(0);
+  const [replayRunning, setReplayRunning] = useState(false);
+
+  function drawingPoint(e: React.PointerEvent<HTMLDivElement>) {
+    const r = e.currentTarget.getBoundingClientRect();
+    return { x: Math.max(0, Math.min(r.width, e.clientX-r.left)), y: Math.max(0, Math.min(r.height, e.clientY-r.top)) };
+  }
+  function startDrawing(e: React.PointerEvent<HTMLDivElement>) {
+    if (drawingTool === 'cursor') return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const p = drawingPoint(e);
+    setDraft({x1:p.x,y1:p.y,x2:p.x,y2:p.y});
+  }
+  function moveDrawing(e: React.PointerEvent<HTMLDivElement>) {
+    if (!draft) return;
+    const p = drawingPoint(e);
+    setDraft(v => v ? {...v,x2:p.x,y2:p.y} : null);
+  }
+  function finishDrawing(e: React.PointerEvent<HTMLDivElement>) {
+    if (!draft) return;
+    const p = drawingPoint(e);
+    setDrawings(v => [...v,{tool:drawingTool,...draft,x2:p.x,y2:p.y}]);
+    setDraft(null);
+  }
 
   useEffect(() => {
     if (!chartHost.current) return;
@@ -157,21 +186,41 @@ export default function App() {
           <button type="button" className={drawingTool === 'fibonacci' ? 'active' : ''} title="Retração de Fibonacci" aria-label="Retração de Fibonacci" onClick={() => setDrawingTool('fibonacci')}><Waves/></button>
           <span className="drawing-separator"/>
           <button type="button" className={magnetEnabled ? 'active magnet-on' : ''} title={magnetEnabled ? 'Desativar ímã' : 'Ativar ímã'} aria-label="Alternar ímã" aria-pressed={magnetEnabled} onClick={() => setMagnetEnabled(v => !v)}><Magnet/></button>
-          <button type="button" title="Limpar seleção de ferramenta" aria-label="Limpar ferramenta" onClick={() => setDrawingTool('cursor')}><Trash2/></button>
+          <button type="button" title="Limpar seleção de ferramenta" aria-label="Limpar ferramenta" onClick={() => { setDrawings([]); setDraft(null); }}><Trash2/></button>
         </div>
         <div ref={chartHost} className="chart" />
+        <svg className="drawing-layer" aria-label="Desenhos do gráfico">
+          {[...drawings,...(draft ? [{tool:drawingTool,...draft}] : [])].map((d,i) => {
+            const x=Math.min(d.x1,d.x2), y=Math.min(d.y1,d.y2), w=Math.abs(d.x2-d.x1), h=Math.abs(d.y2-d.y1);
+            if(d.tool==='horizontal') return <line key={i} x1="0" x2="100%" y1={d.y1} y2={d.y1} stroke="#f5c451" strokeWidth="1.5" />;
+            if(d.tool==='vertical') return <line key={i} x1={d.x1} x2={d.x1} y1="0" y2="100%" stroke="#f5c451" strokeWidth="1.5" />;
+            if(d.tool==='rectangle') return <rect key={i} x={x} y={y} width={Math.max(w,1)} height={Math.max(h,1)} fill="rgba(245,196,81,.08)" stroke="#f5c451" strokeWidth="1.5"/>;
+            if(d.tool==='fibonacci') return <g key={i}>{[0,.236,.382,.5,.618,.786,1].map((n,j)=><line key={j} x1={d.x1} x2={d.x2} y1={d.y1+(d.y2-d.y1)*n} y2={d.y1+(d.y2-d.y1)*n} stroke="#b89cff" strokeWidth="1" strokeDasharray="4 3"/>)}</g>;
+            return <line key={i} x1={d.x1} y1={d.y1} x2={d.x2} y2={d.y2} stroke="#f5c451" strokeWidth="1.7"/>;
+          })}
+        </svg>
+        <div className="drawing-input" style={{pointerEvents:drawingTool==='cursor'?'none':'auto'}} onPointerDown={startDrawing} onPointerMove={moveDrawing} onPointerUp={finishDrawing} onPointerCancel={()=>setDraft(null)} />
         <div className="drawing-mode">{drawingTool === 'cursor' ? 'CURSOR' : ({trend:'LINHA DE TENDÊNCIA',horizontal:'LINHA HORIZONTAL',vertical:'LINHA VERTICAL',rectangle:'RETÂNGULO',fibonacci:'FIBONACCI'} as Record<string,string>)[drawingTool]}</div>
         {error && <div className="chart-message">{error}</div>}
       </div>
       <div className="chart-footer"><span className="status-dot"/>{status}</div>
     </section>
     <nav className="tool-dock">
-      <button className="selected"><CandlestickChart/><span>Gráfico</span></button>
-      <button><RotateCcw/><span>Replay</span></button>
-      <button><Activity/><span>Indicadores</span></button>
-      <button><Volume2/><span>Volume Lab</span></button>
-      <button><Code2/><span>Editor JS</span></button>
+      {[
+        {name:'Gráfico',icon:<CandlestickChart/>},
+        {name:'Replay',icon:<RotateCcw/>},
+        {name:'Indicadores',icon:<Activity/>},
+        {name:'Volume Lab',icon:<Volume2/>},
+        {name:'Editor JS',icon:<Code2/>}
+      ].map(item=><button key={item.name} className={activeDock===item.name?'selected':''} onClick={()=>setActiveDock(item.name)}>{item.icon}<span>{item.name}</span></button>)}
     </nav>
+    {activeDock!=='Gráfico' && <section className="dock-panel">
+      <div className="dock-panel-head"><strong>{activeDock}</strong><button onClick={()=>setActiveDock('Gráfico')}>Fechar ×</button></div>
+      {activeDock==='Replay' && <div className="dock-panel-content"><p>Replay educacional · {candles.length} candles disponíveis</p><input aria-label="Posição do replay" type="range" min="0" max={Math.max(0,candles.length-1)} value={Math.min(replayIndex,Math.max(0,candles.length-1))} onChange={e=>setReplayIndex(Number(e.target.value))}/><div className="panel-actions"><button onClick={()=>setReplayIndex(0)}>Início</button><button onClick={()=>setReplayIndex(v=>Math.min(v+1,Math.max(0,candles.length-1)))}>Próximo candle</button><span>{replayIndex+1} / {candles.length}</span></div><small>Controle de posição do replay; reprodução automática ainda será conectada.</small></div>}
+      {activeDock==='Indicadores' && <div className="dock-panel-content"><p>Biblioteca de indicadores</p><div className="indicator-row"><span>RSI PRO (Base)</span><badge>Em desenvolvimento</badge></div><div className="indicator-row"><span>MA 200 + EMA 365</span><badge>Em desenvolvimento</badge></div><small>Os indicadores ainda não estão ligados ao gráfico nesta versão.</small></div>}
+      {activeDock==='Volume Lab' && <div className="dock-panel-content"><p>Volume das velas carregadas</p><strong>{candles.length ? candles.reduce((a,c)=>a+(Number(c.volume)||0),0).toLocaleString('pt-BR',{maximumFractionDigits:2}) : '—'}</strong><small>Volume acumulado do histórico atualmente carregado pela MEXC.</small></div>}
+      {activeDock==='Editor JS' && <div className="dock-panel-content"><textarea value={editorCode} onChange={e=>setEditorCode(e.target.value)} spellCheck={false}/><small>Editor de rascunho. O código ainda não é executado como indicador.</small></div>}
+    </section>}
     <footer className="disclaimer">
       <span>Ambiente de estudo e simulação · Sem execução de ordens</span>
       <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts™ · Copyright (c) 2025 TradingView, Inc.</a>
