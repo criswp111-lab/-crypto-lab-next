@@ -76,21 +76,14 @@ test('cria desenho ancorado no gráfico e permite editar sua posição', async (
 
   // Volta ao cursor e arrasta a linha para testar edição por coordenadas de preço/tempo.
   await page.getByRole('button', { name: 'Cursor' }).click();
-  await line.dispatchEvent('pointerdown', {
-    pointerId: 1, pointerType: 'mouse', isPrimary: true,
-    clientX: bounds.x + originalX1, clientY: bounds.y + originalY1,
-    button: 0, buttons: 1
-  });
-  await page.locator('.drawing-layer').dispatchEvent('pointermove', {
-    pointerId: 1, pointerType: 'mouse', isPrimary: true,
-    clientX: bounds.x + originalX1 + 35, clientY: bounds.y + originalY1 + 20,
-    button: 0, buttons: 1
-  });
-  await page.locator('.drawing-layer').dispatchEvent('pointerup', {
-    pointerId: 1, pointerType: 'mouse', isPrimary: true,
-    clientX: bounds.x + originalX1 + 35, clientY: bounds.y + originalY1 + 20,
-    button: 0, buttons: 0
-  });
+  const lineBounds = await line.boundingBox();
+  expect(lineBounds).not.toBeNull();
+  if (!lineBounds) throw new Error('Linha desenhada não possui área clicável');
+  const editStart = { x: lineBounds.x + lineBounds.width / 2, y: lineBounds.y + lineBounds.height / 2 };
+  await page.mouse.move(editStart.x, editStart.y);
+  await page.mouse.down();
+  await page.mouse.move(editStart.x + 35, editStart.y + 20, { steps: 6 });
+  await page.mouse.up();
 
   await expect.poll(async () => Number(await line.getAttribute('x1'))).not.toBe(originalX1);
   await expect.poll(async () => Number(await line.getAttribute('y1'))).not.toBe(originalY1);
