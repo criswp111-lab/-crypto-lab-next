@@ -51,6 +51,7 @@ export default function App() {
   const [drawingTool, setDrawingTool] = useState('cursor');
   const [magnetEnabled, setMagnetEnabled] = useState(false);
   const [activeDock, setActiveDock] = useState('Gráfico');
+  const [chartMode, setChartMode] = useState<'coinglass' | 'internal'>('coinglass');
   const [drawings, setDrawings] = useState<Drawing[]>([]);
   const [draft, setDraft] = useState<Drawing | null>(null);
   const [editorCode, setEditorCode] = useState('// Escreva aqui seu indicador JavaScript\\n');
@@ -333,7 +334,13 @@ export default function App() {
       </form>
       <div className="intervals">{['1m','5m','15m','1h','4h','1d'].map((v) => <button key={v} className={interval === v ? 'active' : ''} onClick={() => setInterval(v)}>{v}</button>)}</div>
     </section>
-    <section ref={chartSection} className={`chart-section${isFullscreen ? ' chart-fullscreen' : ''}`}>
+    {activeDock === 'Gráfico' && chartMode === 'coinglass' && <section className="coinglass-view" aria-label="Gráfico CoinGlass">
+      <div className="coinglass-toolbar"><div><strong>CoinGlass Legend</strong><small>Gráfico externo · ferramentas e replay nativos do CoinGlass</small></div><div className="coinglass-actions"><button onClick={() => setChartMode('internal')}>Gráfico interno</button><a href="https://www.coinglass.com/pt/legend/OjyUn3pU" target="_blank" rel="noreferrer">Abrir no navegador ↗</a></div></div>
+      <iframe className="coinglass-frame" src="https://www.coinglass.com/pt/legend/OjyUn3pU" title="CoinGlass Legend" allow="fullscreen; clipboard-read; clipboard-write" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+      <div className="coinglass-note">Se o CoinGlass bloquear a incorporação, use “Abrir no navegador”. Não é possível controlar os desenhos ou o replay de dentro do iframe.</div>
+    </section>}
+    {activeDock === 'Gráfico' && chartMode === 'internal' && <div className="internal-fallback-bar"><span>Gráfico interno de reserva</span><button onClick={() => setChartMode('coinglass')}>Voltar ao CoinGlass</button></div>}
+    <section ref={chartSection} className={`chart-section${isFullscreen ? ' chart-fullscreen' : ''}${activeDock === 'Gráfico' && chartMode === 'coinglass' || activeDock === 'Volume Lab' ? ' chart-hidden' : ''}`}>
       <div className="chart-heading"><div><span className="eyebrow">GRÁFICO DE VELAS</span><strong>{symbol} · {interval}</strong></div><button className="icon-btn" aria-label={isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'} title={isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'} onClick={toggleFullscreen}><Maximize2 size={17}/></button></div>
       <div className="chart-wrap">
         <div className="drawing-toolbar" aria-label="Ferramentas de desenho">
@@ -382,7 +389,7 @@ export default function App() {
         {name:'Assistente IA',icon:<Bot/>}
       ].map(item=><button key={item.name} className={activeDock===item.name?'selected':''} onClick={()=>setActiveDock(item.name)}>{item.icon}<span>{item.name}</span></button>)}
     </nav>
-    {activeDock!=='Gráfico' && <section className="dock-panel">
+    {activeDock!=='Gráfico' && activeDock!=='Volume Lab' && <section className="dock-panel">
       <div className="dock-panel-head"><strong>{activeDock}</strong><button onClick={()=>setActiveDock('Gráfico')}>Fechar ×</button></div>
       {activeDock==='Configurações' && <div className="dock-panel-content"><p>Ajustes de visualização</p><label className="setting-row"><input type="checkbox" checked={gridVisible} onChange={e=>setGridVisible(e.target.checked)}/> Mostrar linhas de grade</label><small>Altera as linhas horizontais e verticais do gráfico.</small></div>}
       {activeDock==='Replay' && <div className="dock-panel-content"><p>Replay educacional · {candles.length} candles disponíveis</p><input aria-label="Posição do replay" type="range" min="0" max={Math.max(0,candles.length-1)} value={Math.min(replayIndex,Math.max(0,candles.length-1))} onChange={e=>{setReplayIndex(Number(e.target.value));setReplayActive(true);setReplayRunning(false);}}/><div className="panel-actions"><button onClick={()=>{setReplayIndex(0);setReplayActive(true);setReplayRunning(false);}}>Início</button><button onClick={()=>{setReplayActive(true);setReplayRunning(false);setReplayIndex(v=>Math.min(v+1,Math.max(0,candles.length-1)));}}>Próximo candle</button><button onClick={()=>{setReplayActive(true);setReplayRunning(v=>!v);}}>{replayRunning?'Pausar':'Reproduzir'}</button><button onClick={()=>{setReplayActive(false);setReplayRunning(false);setReplayIndex(Math.max(0,candles.length-1));}}>Ao vivo</button><span>{Math.min(replayIndex+1,candles.length)} / {candles.length}</span></div><small>Replay local: candles posteriores ficam ocultos durante a simulação.</small></div>}
