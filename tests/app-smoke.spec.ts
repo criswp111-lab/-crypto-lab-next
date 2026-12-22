@@ -52,3 +52,46 @@ test('busca outro ativo sem depender do serviço externo', async ({ page }) => {
   await expect(page.locator('.market-title')).toContainText('ETH');
   await expect(page.getByText(/60 candles carregados/)).toBeVisible();
 });
+
+test('cria desenho ancorado no gráfico e permite editar sua posição', async ({ page }) => {
+  await expect(page.getByText(/60 candles carregados/)).toBeVisible();
+  await page.getByRole('button', { name: 'Linha de tendência' }).click();
+
+  const input = page.locator('.drawing-input');
+  const bounds = await input.boundingBox();
+  expect(bounds).not.toBeNull();
+  if (!bounds) throw new Error('Área de desenho não encontrada');
+
+  const start = { x: bounds.x + 105, y: bounds.y + 105 };
+  const end = { x: bounds.x + 230, y: bounds.y + 165 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 8 });
+  await page.mouse.up();
+
+  const line = page.locator('.drawing-layer line').first();
+  await expect(line).toBeVisible();
+  const originalX1 = Number(await line.getAttribute('x1'));
+  const originalY1 = Number(await line.getAttribute('y1'));
+
+  // Volta ao cursor e arrasta a linha para testar edição por coordenadas de preço/tempo.
+  await page.getByRole('button', { name: 'Cursor' }).click();
+  await line.dispatchEvent('pointerdown', {
+    pointerId: 1, pointerType: 'mouse', isPrimary: true,
+    clientX: bounds.x + originalX1, clientY: bounds.y + originalY1,
+    button: 0, buttons: 1
+  });
+  await page.locator('.drawing-layer').dispatchEvent('pointermove', {
+    pointerId: 1, pointerType: 'mouse', isPrimary: true,
+    clientX: bounds.x + originalX1 + 35, clientY: bounds.y + originalY1 + 20,
+    button: 0, buttons: 1
+  });
+  await page.locator('.drawing-layer').dispatchEvent('pointerup', {
+    pointerId: 1, pointerType: 'mouse', isPrimary: true,
+    clientX: bounds.x + originalX1 + 35, clientY: bounds.y + originalY1 + 20,
+    button: 0, buttons: 0
+  });
+
+  await expect.poll(async () => Number(await line.getAttribute('x1'))).not.toBe(originalX1);
+  await expect.poll(async () => Number(await line.getAttribute('y1'))).not.toBe(originalY1);
+});
