@@ -36,3 +36,6 @@
 .chart-section.chart-fullscreen{height:100vh}
 .setting-row{display:flex;align-items:center;gap:9px;color:#c4d0df}
 .setting-row input{accent-color:#31d49e;width:16px;height:16px}
+
+/* Assistente de diagnóstico */
+.assistant-panel{display:flex;flex-direction:column;gap:12px}.assistant-consent{display:flex;align-items:flex-start;gap:8px;color:#aab8c9;font-size:11px;line-height:1.5}.assistant-consent input{margin-top:2px;accent-color:#28c995}.assistant-send{display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 14px;border:1px solid #24634f;border-radius:7px;background:#17372f;color:#35d6a0;font-weight:700}.assistant-send:disabled{opacity:.45}.assistant-error{padding:10px;border:1px solid #63333b;border-radius:7px;background:#351c25;color:#ffb1b1;font-size:11px}.assistant-report{padding:12px;border:1px solid #2b5949;border-radius:8px;background:#0e211d;color:#dce9e4;font-size:12px;line-height:1.6;white-space:pre-wrap}.assistant-report p{margin:7px 0 0}
