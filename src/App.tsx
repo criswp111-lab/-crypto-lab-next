@@ -379,15 +379,9 @@ export default function App() {
       </div>
       <div className="chart-footer"><span className="status-dot"/>{status}</div>
     </section>
+    {activeDock === 'Volume Lab' && <section className="volume-monitor"><div className="volume-monitor-heading"><div><span className="eyebrow">CRYPTO LAB</span><strong>Monitor de Volume</strong></div><span>{symbol} · {interval}</span></div><div className="volume-summary"><article><small>Volume mais recente</small><strong>{candles.length ? Number(candles[candles.length-1].volume ?? 0).toLocaleString('pt-BR',{maximumFractionDigits:2}) : '—'}</strong></article><article><small>Maior volume carregado</small><strong>{candles.length ? Math.max(...candles.map(c=>c.volume ?? 0)).toLocaleString('pt-BR',{maximumFractionDigits:2}) : '—'}</strong></article><article><small>Candles analisados</small><strong>{candles.length}</strong></article></div><div className="volume-list"><div className="volume-list-head"><span>HORÁRIO</span><span>VOLUME</span><span>DIREÇÃO</span></div>{candles.slice(-12).reverse().map((c,i)=><div className="volume-list-row" key={`${c.time}-${i}`}><span>{new Date(c.time*1000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span><strong>{Number(c.volume ?? 0).toLocaleString('pt-BR',{maximumFractionDigits:2})}</strong><span className={c.close>=c.open?'volume-up':'volume-down'}>{c.close>=c.open?'Comprador':'Vendedor'}</span></div>)}</div><small className="volume-footnote">Monitor educacional com os dados públicos já carregados pelo aplicativo. Não executa ordens.</small></section>}
     <nav className="tool-dock">
-      {[
-        {name:'Gráfico',icon:<CandlestickChart/>},
-        {name:'Replay',icon:<RotateCcw/>},
-        {name:'Indicadores',icon:<Activity/>},
-        {name:'Volume Lab',icon:<Volume2/>},
-        {name:'Editor JS',icon:<Code2/>},
-        {name:'Assistente IA',icon:<Bot/>}
-      ].map(item=><button key={item.name} className={activeDock===item.name?'selected':''} onClick={()=>setActiveDock(item.name)}>{item.icon}<span>{item.name}</span></button>)}
+      {[{name:'Gráfico',icon:<CandlestickChart/>},{name:'Volume Lab',icon:<Volume2/>}].map(item=><button key={item.name} className={activeDock===item.name?'selected':''} onClick={()=>setActiveDock(item.name)}>{item.icon}<span>{item.name==='Volume Lab'?'Monitor de Volume':item.name}</span></button>)}
     </nav>
     {activeDock!=='Gráfico' && activeDock!=='Volume Lab' && <section className="dock-panel">
       <div className="dock-panel-head"><strong>{activeDock}</strong><button onClick={()=>setActiveDock('Gráfico')}>Fechar ×</button></div>
