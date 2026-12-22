@@ -89,6 +89,9 @@ export default function App() {
       priceLineVisible: false
     });
     seriesRef.current = series as unknown as CandleSeriesApi;
+    const volumeSeries = instance.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'volume', lastValueVisible: false, priceLineVisible: false });
+    volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
+    volumeSeriesRef.current = volumeSeries as unknown as {setData:(items:unknown[])=>void};
     chart.current = instance;
     return () => {
       if (priceLineRef.current) {
@@ -98,6 +101,7 @@ export default function App() {
       instance.remove();
       chart.current = null;
       seriesRef.current = null;
+      volumeSeriesRef.current = null;
     };
   }, []);
 
@@ -108,7 +112,11 @@ export default function App() {
     fetchKlines(symbol, interval, 500).then((data) => {
       if (!active) return;
       setCandles(data);
+      setReplayIndex(Math.max(0, data.length - 1));
+      setReplayActive(false);
+      setReplayRunning(false);
       seriesRef.current?.setData(data.map((c) => ({ ...c, time: c.time as UTCTimestamp })));
+      volumeSeriesRef.current?.setData(data.filter(c => c.volume !== undefined).map(c => ({ time: c.time as UTCTimestamp, value: c.volume ?? 0, color: c.close >= c.open ? 'rgba(22,199,132,.42)' : 'rgba(234,57,67,.42)' })));
       chart.current?.timeScale().fitContent();
       setStatus(`${data.length} candles carregados · MEXC`);
     }).catch((e: unknown) => {
@@ -118,6 +126,19 @@ export default function App() {
     });
     return () => { active = false; };
   }, [symbol, interval]);
+
+  useEffect(() => {
+    if (!replayActive) return;
+    const visible = candles.slice(0, Math.min(replayIndex + 1, candles.length));
+    seriesRef.current?.setData(visible.map(c => ({ ...c, time: c.time as UTCTimestamp })));
+    volumeSeriesRef.current?.setData(visible.filter(c => c.volume !== undefined).map(c => ({ time: c.time as UTCTimestamp, value: c.volume ?? 0, color: c.close >= c.open ? 'rgba(22,199,132,.42)' : 'rgba(234,57,67,.42)' })));
+  }, [candles, replayIndex, replayActive]);
+
+  useEffect(() => {
+    if (!replayRunning || !replayActive) return;
+    const timer = window.setInterval(() => setReplayIndex(i => { if (i >= candles.length - 1) { setReplayRunning(false); return i; } return i + 1; }), 700);
+    return () => window.clearInterval(timer);
+  }, [replayRunning, replayActive, candles.length]);
 
   useEffect(() => {
     const update = () => {
@@ -137,7 +158,7 @@ export default function App() {
   }, [candles, interval]);
 
   useEffect(() => {
-    const last = candles[candles.length - 1];
+    const last = candles[replayActive ? Math.min(replayIndex, candles.length - 1) : candles.length - 1];
     const series = seriesRef.current;
     if (!last || !series) return;
     if (priceLineRef.current) series.removePriceLine(priceLineRef.current);
@@ -149,7 +170,7 @@ export default function App() {
       axisLabelVisible: true,
       title: countdown
     });
-  }, [candles]);
+  }, [candles, replayActive, replayIndex]);
 
   useEffect(() => {
     priceLineRef.current?.applyOptions({ title: countdown });
@@ -216,9 +237,9 @@ export default function App() {
     </nav>
     {activeDock!=='Gráfico' && <section className="dock-panel">
       <div className="dock-panel-head"><strong>{activeDock}</strong><button onClick={()=>setActiveDock('Gráfico')}>Fechar ×</button></div>
-      {activeDock==='Replay' && <div className="dock-panel-content"><p>Replay educacional · {candles.length} candles disponíveis</p><input aria-label="Posição do replay" type="range" min="0" max={Math.max(0,candles.length-1)} value={Math.min(replayIndex,Math.max(0,candles.length-1))} onChange={e=>setReplayIndex(Number(e.target.value))}/><div className="panel-actions"><button onClick={()=>setReplayIndex(0)}>Início</button><button onClick={()=>setReplayIndex(v=>Math.min(v+1,Math.max(0,candles.length-1)))}>Próximo candle</button><span>{replayIndex+1} / {candles.length}</span></div><small>Controle de posição do replay; reprodução automática ainda será conectada.</small></div>}
+      {activeDock==='Replay' && <div className="dock-panel-content"><p>Replay educacional · {candles.length} candles disponíveis</p><input aria-label="Posição do replay" type="range" min="0" max={Math.max(0,candles.length-1)} value={Math.min(replayIndex,Math.max(0,candles.length-1))} onChange={e=>{setReplayIndex(Number(e.target.value));setReplayActive(true);setReplayRunning(false);}}/><div className="panel-actions"><button onClick={()=>{setReplayIndex(0);setReplayActive(true);setReplayRunning(false);}}>Início</button><button onClick={()=>{setReplayActive(true);setReplayRunning(false);setReplayIndex(v=>Math.min(v+1,Math.max(0,candles.length-1)));}}>Próximo candle</button><button onClick={()=>{setReplayActive(true);setReplayRunning(v=>!v);}}>{replayRunning?'Pausar':'Reproduzir'}</button><button onClick={()=>{setReplayActive(false);setReplayRunning(false);setReplayIndex(Math.max(0,candles.length-1));}}>Ao vivo</button><span>{Math.min(replayIndex+1,candles.length)} / {candles.length}</span></div><small>Replay local: candles posteriores ficam ocultos durante a simulação.</small></div>}
       {activeDock==='Indicadores' && <div className="dock-panel-content"><p>Biblioteca de indicadores</p><div className="indicator-row"><span>RSI PRO (Base)</span><span className="dev-status">Em desenvolvimento</span></div><div className="indicator-row"><span>MA 200 + EMA 365</span><span className="dev-status">Em desenvolvimento</span></div><small>Os indicadores ainda não estão ligados ao gráfico nesta versão.</small></div>}
-      {activeDock==='Volume Lab' && <div className="dock-panel-content"><p>Volume das velas carregadas</p><strong>{candles.length ? candles.length + ' candles recebidos' : '—'}</strong><small>O feed atual fornece OHLC, sem campo de volume. O painel está aberto, mas o monitor de volume real depende de ampliar a coleta de dados.</small></div>}
+      {activeDock==='Volume Lab' && <div className="dock-panel-content"><p>Volume por candle · MEXC</p><strong>{candles.filter(c=>c.volume!==undefined).length ? candles.filter(c=>c.volume!==undefined).length + ' candles com volume' : 'Volume indisponível'}</strong><small>O histograma de volume aparece na faixa inferior do gráfico quando o feed retorna o campo de volume.</small></div>}
       {activeDock==='Editor JS' && <div className="dock-panel-content"><textarea value={editorCode} onChange={e=>setEditorCode(e.target.value)} spellCheck={false}/><small>Editor de rascunho. O código ainda não é executado como indicador.</small></div>}
     </section>}
     <footer className="disclaimer">
