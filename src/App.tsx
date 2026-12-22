@@ -63,6 +63,8 @@ export default function App() {
   const [assistantReport, setAssistantReport] = useState('');
   const [assistantError, setAssistantError] = useState('');
   const [assistantConsent, setAssistantConsent] = useState(false);
+  const [diagnosticNote, setDiagnosticNote] = useState('');
+  const [diagnosticSaved, setDiagnosticSaved] = useState('');
 
   function syncPlotLayer() {
     const host = chartHost.current;
@@ -286,18 +288,29 @@ export default function App() {
   }
 
   async function analyzeChart() {
-    if (!assistantConsent) { setAssistantError('Marque a autorização para enviar a captura e os dados técnicos.'); return; }
-    if (!chart.current) { setAssistantError('O gráfico ainda não está pronto.'); return; }
-    setAssistantBusy(true); setAssistantError(''); setAssistantReport('');
+    if (!assistantConsent) { setAssistantError('Marque a autorização para enviar os dados técnicos ao GitHub público.'); return; }
+    setAssistantBusy(true); setAssistantError(''); setAssistantReport(''); setDiagnosticSaved('');
     try {
-      const canvas = chart.current.takeScreenshot();
-      const screenshot = canvas.toDataURL('image/jpeg', 0.72);
-      const context = { symbol, interval, status, drawingTool, magnetEnabled, candleCount: candles.length, replayActive, replayIndex, error: error || null, viewport: { width: chartHost.current?.clientWidth ?? 0, height: chartHost.current?.clientHeight ?? 0 }, drawings: drawings.map(d => ({tool:d.tool,t1:d.t1,p1:d.p1,t2:d.t2,p2:d.p2})) };
-      const response = await fetch('https://crypto-lab-market-data.criswp111.workers.dev/api/assistant', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ screenshot, context }) });
+      const context = {
+        app: 'CRYPTO LAB',
+        appVersion: 'diagnostics-v1',
+        createdAt: new Date().toISOString(),
+        symbol, interval, status, drawingTool, magnetEnabled,
+        candleCount: candles.length, replayActive, replayIndex,
+        error: error || null,
+        viewport: { width: chartHost.current?.clientWidth ?? 0, height: chartHost.current?.clientHeight ?? 0 },
+        drawings: drawings.slice(0, 40).map(d => ({ tool:d.tool, t1:d.t1, p1:d.p1, t2:d.t2, p2:d.p2 })),
+        note: diagnosticNote.trim().slice(0, 1200)
+      };
+      const response = await fetch('https://crypto-lab-market-data.criswp111.workers.dev/api/diagnostics', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ context })
+      });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || `Falha na análise (${response.status})`);
-      setAssistantReport(payload.analysis || 'A análise não retornou conteúdo.');
-    } catch (e) { setAssistantError(e instanceof Error ? e.message : 'Não foi possível analisar o gráfico.'); }
+      if (!response.ok) throw new Error(payload.error || `Falha ao registrar diagnóstico (${response.status})`);
+      setDiagnosticSaved(payload.url || '');
+      setAssistantReport(payload.message || 'Diagnóstico registrado no GitHub.');
+      setDiagnosticNote('');
+    } catch (e) { setAssistantError(e instanceof Error ? e.message : 'Não foi possível registrar o diagnóstico.'); }
     finally { setAssistantBusy(false); }
   }
 
@@ -377,13 +390,14 @@ export default function App() {
       {activeDock==='Volume Lab' && <div className="dock-panel-content"><p>Volume por candle · MEXC</p><strong>{candles.filter(c=>c.volume!==undefined).length ? candles.filter(c=>c.volume!==undefined).length + ' candles com volume' : 'Volume indisponível'}</strong><small>O histograma de volume aparece na faixa inferior do gráfico quando o feed retorna o campo de volume.</small></div>}
       {activeDock==='Editor JS' && <div className="dock-panel-content"><textarea value={editorCode} onChange={e=>setEditorCode(e.target.value)} spellCheck={false}/><small>Editor de rascunho. O código ainda não é executado como indicador.</small></div>}
       {activeDock==='Assistente IA' && <div className="dock-panel-content assistant-panel">
-        <p><strong>Diagnóstico visual do CRYPTO LAB</strong></p>
-        <small>A IA analisa uma captura do gráfico e os dados técnicos desta tela. Ela não controla o aplicativo nem publica alterações no código.</small>
-        <label className="assistant-consent"><input type="checkbox" checked={assistantConsent} onChange={e=>setAssistantConsent(e.target.checked)}/> Autorizo enviar a captura atual do gráfico e os dados técnicos para análise pela IA.</label>
-        <button className="assistant-send" disabled={assistantBusy || !assistantConsent} onClick={analyzeChart}>{assistantBusy ? 'Analisando…' : <><Send size={15}/> Analisar gráfico</>}</button>
+        <p><strong>Central de diagnósticos do CRYPTO LAB</strong></p>
+        <small>Registra informações técnicas no GitHub público para que possamos consultar os problemas e preparar correções. Não envia captura de tela nem usa API paga.</small>
+        <label className="assistant-consent"><input type="checkbox" checked={assistantConsent} onChange={e=>setAssistantConsent(e.target.checked)}/> Autorizo publicar estes dados técnicos no repositório público.</label>
+        <textarea value={diagnosticNote} onChange={e=>setDiagnosticNote(e.target.value)} maxLength={1200} placeholder="Descreva o que aconteceu (opcional). Ex.: desenho não acompanha o gráfico ao arrastar." />
+        <button className="assistant-send" disabled={assistantBusy || !assistantConsent} onClick={analyzeChart}>{assistantBusy ? 'Salvando…' : <><Send size={15}/> Registrar diagnóstico no GitHub</>}</button>
         {assistantError && <div className="assistant-error">{assistantError}</div>}
-        {assistantReport && <div className="assistant-report"><strong>Relatório</strong><p>{assistantReport}</p></div>}
-        <small>O serviço de IA ainda precisa de uma chave de API configurada como segredo no Cloudflare. Nunca cole essa chave no aplicativo ou no GitHub.</small>
+        {assistantReport && <div className="assistant-report"><strong>Resultado</strong><p>{assistantReport}</p>{diagnosticSaved && <a href={diagnosticSaved} target="_blank" rel="noreferrer">Abrir registro no GitHub</a>}</div>}
+        <small>O envio só funciona depois de configurar o segredo GITHUB_TOKEN no Worker do Cloudflare. Nunca cole o token no aplicativo ou no repositório.</small>
       </div>}
     </section>}
     <footer className="disclaimer">
