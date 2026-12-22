@@ -78,3 +78,33 @@ body{overflow:hidden}
   .search input{width:66px;padding:0 6px}
   .intervals button{padding:6px 5px;font-size:9px}
 }
+
+
+/* CoinGlass Legend como gráfico principal e monitor de volume separado */
+.chart-hidden{display:none!important}
+.coinglass-view{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;background:#080e17;overflow:hidden}
+.coinglass-toolbar{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-bottom:1px solid #263344;background:#0d1520;color:#e5edf6}
+.coinglass-toolbar>div:first-child{display:flex;flex-direction:column;gap:3px;min-width:0}
+.coinglass-toolbar strong{font-size:12px}.coinglass-toolbar small{font-size:9px;color:#8798ad}
+.coinglass-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.coinglass-actions button,.coinglass-actions a,.internal-fallback-bar button{border:1px solid #34465d;border-radius:6px;background:#172536;color:#dce7f4;padding:7px 8px;font-size:9px;text-decoration:none;white-space:nowrap}
+.coinglass-frame{display:block;width:100%;height:100%;min-height:0;flex:1;border:0;background:#080e17}
+.coinglass-note{padding:5px 9px;color:#8798ad;background:#0d1520;font-size:9px;line-height:1.4;border-top:1px solid #263344}
+.internal-fallback-bar{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#101b29;color:#aebdd0;font-size:10px}
+.volume-monitor{flex:1;min-height:0;overflow:auto;padding:12px 12px calc(76px + env(safe-area-inset-bottom));background:#0b111b;color:#dce5ef}
+.volume-monitor-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0 14px}
+.volume-monitor-heading>div{display:flex;flex-direction:column;gap:4px}.volume-monitor-heading strong{font-size:16px}.volume-monitor-heading>span{font-size:10px;color:#91a2b7}
+.volume-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.volume-summary article{min-width:0;padding:10px 8px;border:1px solid #263548;border-radius:8px;background:#101b29}
+.volume-summary small{display:block;min-height:25px;color:#91a2b7;font-size:9px;line-height:1.3}
+.volume-summary strong{display:block;margin-top:5px;font-size:13px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.volume-list{margin-top:14px;border:1px solid #263548;border-radius:8px;overflow:hidden}
+.volume-list-head,.volume-list-row{display:grid;grid-template-columns:1.1fr 1fr .8fr;gap:6px;align-items:center;padding:10px 9px}
+.volume-list-head{background:#142131;color:#8294aa;font-size:8px;letter-spacing:.5px}
+.volume-list-row{border-top:1px solid #202d3d;font-size:10px;font-variant-numeric:tabular-nums}
+.volume-list-row strong{font-size:10px;text-align:right}.volume-list-row>span:last-child{text-align:right}
+.volume-up{color:#28c995}.volume-down{color:#f06b75}
+.volume-footnote{display:block;margin-top:12px;color:#8294aa;font-size:9px;line-height:1.5}
+.tool-dock{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tool-dock button{font-size:10px;gap:5px}
+@media(max-width:390px){.coinglass-toolbar{align-items:flex-start;flex-direction:column}.coinglass-actions{width:100%}.coinglass-actions>*{flex:1;text-align:center}.volume-summary{gap:5px}.volume-summary article{padding:8px 6px}.volume-summary strong{font-size:11px}}
