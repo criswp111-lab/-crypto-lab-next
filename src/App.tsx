@@ -25,6 +25,7 @@ function formatCountdown(seconds: number) {
 
 export default function App() {
   const chartHost = useRef<HTMLDivElement>(null);
+  const chartSection = useRef<HTMLElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const seriesRef = useRef<CandleSeriesApi | null>(null);
   const priceLineRef = useRef<PriceLine | null>(null);
@@ -45,6 +46,8 @@ export default function App() {
   const [replayIndex, setReplayIndex] = useState(0);
   const [replayRunning, setReplayRunning] = useState(false);
   const [replayActive, setReplayActive] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [gridVisible, setGridVisible] = useState(true);
 
   function drawingPoint(e: React.PointerEvent<HTMLDivElement>) {
     const r = e.currentTarget.getBoundingClientRect();
@@ -106,6 +109,16 @@ export default function App() {
       volumeSeriesRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const onFullscreenChange = () => setIsFullscreen(document.fullscreenElement === chartSection.current);
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
+
+  useEffect(() => {
+    chart.current?.applyOptions({ grid: { vertLines: { visible: gridVisible }, horzLines: { visible: gridVisible } } });
+  }, [gridVisible]);
 
   useEffect(() => {
     let active = true;
@@ -178,6 +191,18 @@ export default function App() {
     priceLineRef.current?.applyOptions({ title: countdown });
   }, [countdown]);
 
+  async function toggleFullscreen() {
+    const target = chartSection.current;
+    if (!target) return;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (target.requestFullscreen) await target.requestFullscreen();
+      else setIsFullscreen(v => !v);
+    } catch {
+      setIsFullscreen(v => !v);
+    }
+  }
+
   function applySymbol() {
     const clean = query.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (clean) setSymbol(clean);
@@ -186,7 +211,7 @@ export default function App() {
   return <main className="app-shell">
     <header className="topbar">
       <div className="brand"><span className="brand-mark"><Activity size={18}/></span><span>CRYPTO <b>LAB</b></span><small>STUDY MODE</small></div>
-      <div className="top-actions"><span className="connection"><i/> MEXC</span><button className="icon-btn" aria-label="Configurações"><Settings2 size={18}/></button></div>
+      <div className="top-actions"><span className="connection"><i/> MEXC</span><button className="icon-btn" aria-label="Configurações do gráfico" title="Configurações do gráfico" onClick={() => setActiveDock(v => v === 'Configurações' ? 'Gráfico' : 'Configurações')}><Settings2 size={18}/></button></div>
     </header>
     <section className="market-bar">
       <div className="market-title"><CandlestickChart size={19}/><strong>{symbol.replace('USDT','')} <span>/ USDT</span></strong></div>
@@ -196,8 +221,8 @@ export default function App() {
       </form>
       <div className="intervals">{['1m','5m','15m','1h','4h','1d'].map((v) => <button key={v} className={interval === v ? 'active' : ''} onClick={() => setInterval(v)}>{v}</button>)}</div>
     </section>
-    <section className="chart-section">
-      <div className="chart-heading"><div><span className="eyebrow">GRÁFICO DE VELAS</span><strong>{symbol} · {interval}</strong></div><button className="icon-btn" aria-label="Tela cheia"><Maximize2 size={17}/></button></div>
+    <section ref={chartSection} className={`chart-section${isFullscreen ? ' chart-fullscreen' : ''}`}>
+      <div className="chart-heading"><div><span className="eyebrow">GRÁFICO DE VELAS</span><strong>{symbol} · {interval}</strong></div><button className="icon-btn" aria-label={isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'} title={isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'} onClick={toggleFullscreen}><Maximize2 size={17}/></button></div>
       <div className="chart-wrap">
         <div className="drawing-toolbar" aria-label="Ferramentas de desenho">
           <button type="button" className={drawingTool === 'cursor' ? 'active' : ''} title="Cursor" aria-label="Cursor" onClick={() => setDrawingTool('cursor')}><MousePointer2/></button>
@@ -209,7 +234,7 @@ export default function App() {
           <button type="button" className={drawingTool === 'fibonacci' ? 'active' : ''} title="Retração de Fibonacci" aria-label="Retração de Fibonacci" onClick={() => setDrawingTool('fibonacci')}><Waves/></button>
           <span className="drawing-separator"/>
           <button type="button" className={magnetEnabled ? 'active magnet-on' : ''} title={magnetEnabled ? 'Desativar ímã' : 'Ativar ímã'} aria-label="Alternar ímã" aria-pressed={magnetEnabled} onClick={() => setMagnetEnabled(v => !v)}><Magnet/></button>
-          <button type="button" title="Limpar seleção de ferramenta" aria-label="Limpar ferramenta" onClick={() => { setDrawings([]); setDraft(null); }}><Trash2/></button>
+          <button type="button" title="Apagar todos os desenhos" aria-label="Apagar desenhos" onClick={() => { setDrawings([]); setDraft(null); }}><Trash2/></button>
         </div>
         <div ref={chartHost} className="chart" />
         <svg className="drawing-layer" aria-label="Desenhos do gráfico">
@@ -239,6 +264,7 @@ export default function App() {
     </nav>
     {activeDock!=='Gráfico' && <section className="dock-panel">
       <div className="dock-panel-head"><strong>{activeDock}</strong><button onClick={()=>setActiveDock('Gráfico')}>Fechar ×</button></div>
+      {activeDock==='Configurações' && <div className="dock-panel-content"><p>Ajustes de visualização</p><label className="setting-row"><input type="checkbox" checked={gridVisible} onChange={e=>setGridVisible(e.target.checked)}/> Mostrar linhas de grade</label><small>Altera as linhas horizontais e verticais do gráfico.</small></div>}
       {activeDock==='Replay' && <div className="dock-panel-content"><p>Replay educacional · {candles.length} candles disponíveis</p><input aria-label="Posição do replay" type="range" min="0" max={Math.max(0,candles.length-1)} value={Math.min(replayIndex,Math.max(0,candles.length-1))} onChange={e=>{setReplayIndex(Number(e.target.value));setReplayActive(true);setReplayRunning(false);}}/><div className="panel-actions"><button onClick={()=>{setReplayIndex(0);setReplayActive(true);setReplayRunning(false);}}>Início</button><button onClick={()=>{setReplayActive(true);setReplayRunning(false);setReplayIndex(v=>Math.min(v+1,Math.max(0,candles.length-1)));}}>Próximo candle</button><button onClick={()=>{setReplayActive(true);setReplayRunning(v=>!v);}}>{replayRunning?'Pausar':'Reproduzir'}</button><button onClick={()=>{setReplayActive(false);setReplayRunning(false);setReplayIndex(Math.max(0,candles.length-1));}}>Ao vivo</button><span>{Math.min(replayIndex+1,candles.length)} / {candles.length}</span></div><small>Replay local: candles posteriores ficam ocultos durante a simulação.</small></div>}
       {activeDock==='Indicadores' && <div className="dock-panel-content"><p>Biblioteca de indicadores</p><div className="indicator-row"><span>RSI PRO (Base)</span><span className="dev-status">Em desenvolvimento</span></div><div className="indicator-row"><span>MA 200 + EMA 365</span><span className="dev-status">Em desenvolvimento</span></div><small>Os indicadores ainda não estão ligados ao gráfico nesta versão.</small></div>}
       {activeDock==='Volume Lab' && <div className="dock-panel-content"><p>Volume por candle · MEXC</p><strong>{candles.filter(c=>c.volume!==undefined).length ? candles.filter(c=>c.volume!==undefined).length + ' candles com volume' : 'Volume indisponível'}</strong><small>O histograma de volume aparece na faixa inferior do gráfico quando o feed retorna o campo de volume.</small></div>}
