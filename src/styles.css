@@ -27,3 +27,12 @@
 .indicator-row{display:flex;justify-content:space-between;align-items:center;padding:8px;border:1px solid #253246;border-radius:6px}
 .indicator-row badge{font-size:9px;color:#d8b76a}
 .dock-panel-content textarea{width:100%;min-height:130px;resize:vertical;border:1px solid #304156;border-radius:7px;background:#080e17;color:#b8e3ce;padding:9px;font:11px/1.5 ui-monospace,monospace}
+
+/* Fullscreen chart and functional settings panel */
+.chart-section:fullscreen{width:100vw;height:100vh;margin:0;border:0;border-radius:0;background:#0b111b;display:flex;flex-direction:column}
+.chart-section:fullscreen .chart-wrap{height:auto;min-height:0;flex:1}
+.chart-section:fullscreen .chart-heading{flex:0 0 51px}
+.chart-section:fullscreen .chart-footer{flex:0 0 32px}
+.chart-section.chart-fullscreen{height:100vh}
+.setting-row{display:flex;align-items:center;gap:9px;color:#c4d0df}
+.setting-row input{accent-color:#31d49e;width:16px;height:16px}
