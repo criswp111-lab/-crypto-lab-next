@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createChart, CandlestickSeries, type IChartApi, type UTCTimestamp } from 'lightweight-charts';
-import { Activity, CandlestickChart, Code2, Maximize2, Play, RotateCcw, Search, Settings2, Volume2 } from 'lucide-react';
+import { Activity, CandlestickChart, Code2, Maximize2, RotateCcw, Search, Settings2, Volume2, MousePointer2, TrendingUp, Minus, MoveVertical, Square, Waves, Magnet, Trash2 } from 'lucide-react';
 import { fetchKlines, type Candle } from './data/mexc';
 
 type PriceLine = { applyOptions: (options: { title?: string }) => void };
@@ -35,6 +35,8 @@ export default function App() {
   const [candles, setCandles] = useState<Candle[]>([]);
   const [error, setError] = useState('');
   const [countdown, setCountdown] = useState('--:--');
+  const [drawingTool, setDrawingTool] = useState('cursor');
+  const [magnetEnabled, setMagnetEnabled] = useState(false);
 
   useEffect(() => {
     if (!chartHost.current) return;
@@ -144,7 +146,23 @@ export default function App() {
     </section>
     <section className="chart-section">
       <div className="chart-heading"><div><span className="eyebrow">GRÁFICO DE VELAS</span><strong>{symbol} · {interval}</strong></div><button className="icon-btn" aria-label="Tela cheia"><Maximize2 size={17}/></button></div>
-      <div className="chart-wrap"><div ref={chartHost} className="chart" />{error && <div className="chart-message">{error}</div>}</div>
+      <div className="chart-wrap">
+        <div className="drawing-toolbar" aria-label="Ferramentas de desenho">
+          <button type="button" className={drawingTool === 'cursor' ? 'active' : ''} title="Cursor" aria-label="Cursor" onClick={() => setDrawingTool('cursor')}><MousePointer2/></button>
+          <span className="drawing-separator"/>
+          <button type="button" className={drawingTool === 'trend' ? 'active' : ''} title="Linha de tendência" aria-label="Linha de tendência" onClick={() => setDrawingTool('trend')}><TrendingUp/></button>
+          <button type="button" className={drawingTool === 'horizontal' ? 'active' : ''} title="Linha horizontal" aria-label="Linha horizontal" onClick={() => setDrawingTool('horizontal')}><Minus/></button>
+          <button type="button" className={drawingTool === 'vertical' ? 'active' : ''} title="Linha vertical" aria-label="Linha vertical" onClick={() => setDrawingTool('vertical')}><MoveVertical/></button>
+          <button type="button" className={drawingTool === 'rectangle' ? 'active' : ''} title="Retângulo" aria-label="Retângulo" onClick={() => setDrawingTool('rectangle')}><Square/></button>
+          <button type="button" className={drawingTool === 'fibonacci' ? 'active' : ''} title="Retração de Fibonacci" aria-label="Retração de Fibonacci" onClick={() => setDrawingTool('fibonacci')}><Waves/></button>
+          <span className="drawing-separator"/>
+          <button type="button" className={magnetEnabled ? 'active magnet-on' : ''} title={magnetEnabled ? 'Desativar ímã' : 'Ativar ímã'} aria-label="Alternar ímã" aria-pressed={magnetEnabled} onClick={() => setMagnetEnabled(v => !v)}><Magnet/></button>
+          <button type="button" title="Limpar seleção de ferramenta" aria-label="Limpar ferramenta" onClick={() => setDrawingTool('cursor')}><Trash2/></button>
+        </div>
+        <div ref={chartHost} className="chart" />
+        <div className="drawing-mode">{drawingTool === 'cursor' ? 'CURSOR' : ({trend:'LINHA DE TENDÊNCIA',horizontal:'LINHA HORIZONTAL',vertical:'LINHA VERTICAL',rectangle:'RETÂNGULO',fibonacci:'FIBONACCI'} as Record<string,string>)[drawingTool]}</div>
+        {error && <div className="chart-message">{error}</div>}
+      </div>
       <div className="chart-footer"><span className="status-dot"/>{status}</div>
     </section>
     <nav className="tool-dock">
