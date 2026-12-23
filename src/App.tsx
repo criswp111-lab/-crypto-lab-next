@@ -3,6 +3,7 @@ import { Activity, Bell, BellRing, ShieldCheck, Wifi } from 'lucide-react';
 import { fetchKlines, type Candle } from './data/mexc';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { BackgroundRadar } from './nativeRadar';
 
 type Side = 'overbought' | 'oversold';
 type Timeframe = '5m' | '15m';
@@ -157,6 +158,26 @@ export default function App() {
     const timer = window.setInterval(check, 20_000);
     return () => { alive = false; window.clearInterval(timer); };
   }, []);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let cancelled = false;
+    const syncBackgroundMonitor = async () => {
+      try {
+        if (Object.values(enabled).some(Boolean)) {
+          const permissionState = await LocalNotifications.checkPermissions();
+          if (permissionState.display !== 'granted') return;
+          await BackgroundRadar.start(enabled);
+        } else {
+          await BackgroundRadar.stop();
+        }
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : 'Não foi possível iniciar o monitoramento em segundo plano.');
+      }
+    };
+    void syncBackgroundMonitor();
+    return () => { cancelled = true; };
+  }, [enabled]);
 
   const activeCount = Object.values(enabled).filter(Boolean).length;
   const fmt = (time: number) => new Date(time * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
