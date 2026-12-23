@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, Bell, BellRing, ShieldCheck, Wifi } from 'lucide-react';
 import { fetchKlines, type Candle } from './data/mexc';
+import { Capacitor } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
 
 type Side = 'overbought' | 'oversold';
 type Timeframe = '5m' | '15m';
