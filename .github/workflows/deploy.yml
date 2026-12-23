@@ -102,6 +102,120 @@ jobs:
               s = s.replace('    <application', permission + '    <application', 1)
           p.write_text(s)
           PY
+      - name: Install native background monitor
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path('android/app/src/main')
+          java = root / 'java/com/cryptolab/radar'
+          java.mkdir(parents=True, exist_ok=True)
+          (java / 'BackgroundRadarPlugin.java').write_text(r"""package com.cryptolab.radar;
+          import android.content.Intent;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import org.json.JSONObject;
+          @CapacitorPlugin(name = "BackgroundRadar")
+          public class BackgroundRadarPlugin extends Plugin {
+            @PluginMethod public void start(PluginCall call) {
+              JSONObject cfg = call.getData();
+              Intent i = new Intent(getContext(), BackgroundRadarService.class);
+              i.setAction("START");
+              i.putExtra("overbought5", cfg.optBoolean("overbought5", false));
+              i.putExtra("overbought15", cfg.optBoolean("overbought15", false));
+              i.putExtra("oversold5", cfg.optBoolean("oversold5", false));
+              i.putExtra("oversold15", cfg.optBoolean("oversold15", false));
+              if (android.os.Build.VERSION.SDK_INT >= 26) getContext().startForegroundService(i); else getContext().startService(i);
+              call.resolve();
+            }
+            @PluginMethod public void stop(PluginCall call) {
+              getContext().stopService(new Intent(getContext(), BackgroundRadarService.class));
+              call.resolve();
+            }
+          }
+          """)
+          (java / 'BackgroundRadarService.java').write_text(r"""package com.cryptolab.radar;
+          import android.app.*;
+          import android.content.*;
+          import android.os.*;
+          import androidx.core.app.NotificationCompat;
+          import org.json.*;
+          import java.net.*;
+          import java.io.*;
+          import java.util.*;
+          public class BackgroundRadarService extends Service {
+            private static final String CHANNEL="btc-background";
+            private volatile boolean running=false;
+            private Thread worker;
+            private boolean ob5,ob15,os5,os15;
+            @Override public void onCreate(){super.onCreate(); createChannel(); startForeground(4100, ongoing());}
+            private void createChannel(){
+              if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel(CHANNEL,"Monitoramento BTC em segundo plano",NotificationManager.IMPORTANCE_LOW);c.setDescription("Mantém o radar BTC ativo e informa sinais confirmados.");getSystemService(NotificationManager.class).createNotificationChannel(c);}
+              if(Build.VERSION.SDK_INT>=26){NotificationChannel a=new NotificationChannel("btc-alerts","Alertas BTC",NotificationManager.IMPORTANCE_HIGH);a.setDescription("Alertas de sobrecompra e sobrevenda");getSystemService(NotificationManager.class).createNotificationChannel(a);}
+            }
+            private Notification ongoing(){return new NotificationCompat.Builder(this,CHANNEL).setSmallIcon(getApplicationInfo().icon).setContentTitle("CRYPTO LAB · Radar BTC").setContentText("Monitorando BTCUSDT em segundo plano").setOngoing(true).setOnlyAlertOnce(true).build();}
+            @Override public int onStartCommand(Intent intent,int flags,int id){
+              if(intent!=null && "START".equals(intent.getAction())){
+                ob5=intent.getBooleanExtra("overbought5",false);ob15=intent.getBooleanExtra("overbought15",false);os5=intent.getBooleanExtra("oversold5",false);os15=intent.getBooleanExtra("oversold15",false);
+              }
+              if(!(ob5||ob15||os5||os15)){stopSelf();return START_NOT_STICKY;}
+              if(!running){running=true;worker=new Thread(()->loop());worker.start();}
+              return START_STICKY;
+            }
+            private void loop(){
+              while(running){
+                try{if(ob5||os5) check("5m",300,ob5,os5);if(ob15||os15)check("15m",900,ob15,os15);}catch(Exception ignored){}
+                try{Thread.sleep(20000);}catch(InterruptedException e){Thread.currentThread().interrupt();break;}
+              }
+            }
+            private JSONArray candles(String interval)throws Exception{
+              URL u=new URL("https://crypto-lab-market-data.criswp111.workers.dev/api/klines?symbol=BTCUSDT&interval="+interval+"&limit=300");
+              HttpURLConnection c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setRequestMethod("GET");
+              try(BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()))){StringBuilder b=new StringBuilder();String l;while((l=r.readLine())!=null)b.append(l);return new JSONArray(b.toString());}finally{c.disconnect();}
+            }
+            private void check(String tf,int seconds,boolean overOn,boolean underOn)throws Exception{
+              JSONArray rows=candles(tf);long now=System.currentTimeMillis()/1000;ArrayList<Double> close=new ArrayList<>();ArrayList<Long> times=new ArrayList<>();
+              for(int i=0;i<rows.length();i++){JSONArray r=rows.getJSONArray(i);long t=r.getLong(0)/1000;if(t+seconds<=now){times.add(t);close.add(r.getDouble(4));}}
+              if(close.size()<65)return;
+              ArrayList<Double> changes=new ArrayList<>();for(int i=1;i<close.size();i++)changes.add(close.get(i)-close.get(i-1));
+              double up=0,down=0;for(int i=0;i<14;i++){double d=changes.get(i);up+=Math.max(d,0);down+=Math.max(-d,0);}up/=14;down/=14;
+              double rsi=down==0?100:up==0?0:100-100/(1+up/down);double ema=rsi;double alpha=2.0/51.0;
+              for(int i=14;i<changes.size();i++){double d=changes.get(i);up=(up*13+Math.max(d,0))/14;down=(down*13+Math.max(-d,0))/14;rsi=down==0?100:up==0?0:100-100/(1+up/down);ema=rsi*alpha+ema*(1-alpha);}
+              long candle=times.get(times.size()-1);boolean over=rsi>70&&ema>57,under=rsi<30&&ema<43;
+              if(over&&overOn) notifyOnce("over"+tf,candle,"SOBRECOMPRA",tf,rsi,ema);
+              if(under&&underOn)notifyOnce("under"+tf,candle,"SOBREVENDA",tf,rsi,ema);
+            }
+            private void notifyOnce(String key,long candle,String side,String tf,double rsi,double ema){
+              android.content.SharedPreferences p=getSharedPreferences("radar-background",MODE_PRIVATE);if(p.getLong(key,-1)==candle)return;p.edit().putLong(key,candle).apply();
+              Notification n=new NotificationCompat.Builder(this,"btc-alerts").setSmallIcon(getApplicationInfo().icon).setContentTitle("BTC · "+side+" · "+tf).setContentText(String.format(java.util.Locale.US,"RSI %.2f · EMA RSI %.2f · candle fechado",rsi,ema)).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build();
+              getSystemService(NotificationManager.class).notify((key+ cAnd(candle)).hashCode(),n);
+            }
+            private String cAnd(long n){return Long.toString(n);}
+            @Override public void onDestroy(){running=false;if(worker!=null)worker.interrupt();super.onDestroy();}
+            @Override public android.os.IBinder onBind(Intent intent){return null;}
+          }
+          """)
+          main = java / 'MainActivity.java'
+          main.write_text("""package com.cryptolab.radar;
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+          public class MainActivity extends BridgeActivity {
+            @Override public void onCreate(Bundle savedInstanceState) {
+              registerPlugin(BackgroundRadarPlugin.class);
+              super.onCreate(savedInstanceState);
+            }
+          }
+          """)
+          manifest = root / 'AndroidManifest.xml'
+          m = manifest.read_text()
+          for perm in ['android.permission.FOREGROUND_SERVICE','android.permission.FOREGROUND_SERVICE_SPECIAL_USE','android.permission.INTERNET','android.permission.POST_NOTIFICATIONS']:
+              tag = f'<uses-permission android:name="{perm}" />'
+              if perm not in m: m=m.replace('<application', '    '+tag+'\\n    <application', 1)
+          service = '<service android:name=".BackgroundRadarService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled BTC market alert monitoring" /></service>'
+          if 'BackgroundRadarService' not in m: m=m.replace('</application>', '    '+service+'\\n  </application>')
+          manifest.write_text(m)
+          PY
       - name: Build debug APK
         run: |
           cd android
