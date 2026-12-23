@@ -57,6 +57,22 @@ export default function App() {
   enabledRef.current = enabled;
 
   const askPermission = useCallback(async () => {
+    if (Capacitor.isNativePlatform()) {
+      try {
+        let result = await LocalNotifications.checkPermissions();
+        if (result.display !== 'granted') result = await LocalNotifications.requestPermissions();
+        setPermission(result.display === 'granted' ? 'granted' : result.display === 'denied' ? 'denied' : 'default');
+        if (result.display === 'granted') {
+          await LocalNotifications.createChannel({ id: 'btc-alerts', name: 'Alertas BTC', description: 'Alertas do Radar BTC', sound: 'default' });
+          setError('');
+        } else {
+          setError('Permissão de notificações não concedida. Ative nas configurações do Android.');
+        }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Não foi possível solicitar a permissão de notificações.');
+      }
+      return;
+    }
     if (typeof Notification === 'undefined') {
       setError('Este navegador não oferece notificações. Abra o app no Chrome e permita notificações.');
       return;
@@ -116,11 +132,15 @@ export default function App() {
           setSignals(current => [...found, ...current].slice(0, 20));
           for (const signal of found) {
             const name = signal.side === 'overbought' ? 'SOBRECOMPRA' : 'SOBREVENDA';
-            if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-              new Notification('BTC · ' + name + ' · ' + signal.timeframe, {
-                body: 'RSI ' + signal.rsi.toFixed(2) + ' · EMA RSI ' + signal.ema.toFixed(2) + ' · candle fechado',
-                tag: 'btc-' + signal.side + '-' + signal.timeframe
-              });
+            const title = 'BTC · ' + name + ' · ' + signal.timeframe;
+            const body = 'RSI ' + signal.rsi.toFixed(2) + ' · EMA RSI ' + signal.ema.toFixed(2) + ' · candle fechado';
+            if (Capacitor.isNativePlatform()) {
+              const nativePermission = await LocalNotifications.checkPermissions();
+              if (nativePermission.display === 'granted') {
+                await LocalNotifications.schedule({ notifications: [{ id: Math.floor(Date.now() % 2147483647), title, body, channelId: 'btc-alerts', schedule: { at: new Date(Date.now() + 1000) } }] });
+              }
+            } else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+              new Notification(title, { body, tag: 'btc-' + signal.side + '-' + signal.timeframe });
             }
           }
         }
