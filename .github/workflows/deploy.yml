@@ -148,8 +148,8 @@ jobs:
             private static final String CHANNEL="btc-background";
             private volatile boolean running=false;
             private Thread worker;
-            private boolean ob5,ob15,os5,os15;
-            @Override public void onCreate(){super.onCreate(); createChannel(); startForeground(4100, ongoing());}
+            private volatile boolean ob5,ob15,os5,os15;
+            @Override public void onCreate(){super.onCreate(); android.content.SharedPreferences p=getSharedPreferences("radar-background",MODE_PRIVATE);ob5=p.getBoolean("ob5",false);ob15=p.getBoolean("ob15",false);os5=p.getBoolean("os5",false);os15=p.getBoolean("os15",false);createChannel(); startForeground(4100, ongoing());}
             private void createChannel(){
               if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel(CHANNEL,"Monitoramento BTC em segundo plano",NotificationManager.IMPORTANCE_LOW);c.setDescription("Mantém o radar BTC ativo e informa sinais confirmados.");getSystemService(NotificationManager.class).createNotificationChannel(c);}
               if(Build.VERSION.SDK_INT>=26){NotificationChannel a=new NotificationChannel("btc-alerts","Alertas BTC",NotificationManager.IMPORTANCE_HIGH);a.setDescription("Alertas de sobrecompra e sobrevenda");getSystemService(NotificationManager.class).createNotificationChannel(a);}
@@ -157,7 +157,7 @@ jobs:
             private Notification ongoing(){return new NotificationCompat.Builder(this,CHANNEL).setSmallIcon(getApplicationInfo().icon).setContentTitle("CRYPTO LAB · Radar BTC").setContentText("Monitorando BTCUSDT em segundo plano").setOngoing(true).setOnlyAlertOnce(true).build();}
             @Override public int onStartCommand(Intent intent,int flags,int id){
               if(intent!=null && "START".equals(intent.getAction())){
-                ob5=intent.getBooleanExtra("overbought5",false);ob15=intent.getBooleanExtra("overbought15",false);os5=intent.getBooleanExtra("oversold5",false);os15=intent.getBooleanExtra("oversold15",false);
+                ob5=intent.getBooleanExtra("overbought5",false);ob15=intent.getBooleanExtra("overbought15",false);os5=intent.getBooleanExtra("oversold5",false);os15=intent.getBooleanExtra("oversold15",false);getSharedPreferences("radar-background",MODE_PRIVATE).edit().putBoolean("ob5",ob5).putBoolean("ob15",ob15).putBoolean("os5",os5).putBoolean("os15",os15).apply();
               }
               if(!(ob5||ob15||os5||os15)){stopSelf();return START_NOT_STICKY;}
               if(!running){running=true;worker=new Thread(()->loop());worker.start();}
