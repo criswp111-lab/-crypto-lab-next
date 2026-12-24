@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="Monitor de volume de contratos perpétuos USDT da MEXC.">
+  <title>Monitor Volume MEXC</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand"><div class="brand-mark">M</div><div><p class="eyebrow">MONITOR DE MERCADO</p><h1>Volume <span>MEXC</span></h1></div></div>
+      <button class="icon-button" id="alertsButton" type="button" aria-label="Ativar notificações" title="Ativar notificações">♢</button>
+    </header>
+
+    <section class="status-card">
+      <div class="status-line"><span id="connectionDot" class="status-dot"></span><strong id="statusText">Iniciando monitor…</strong></div>
+      <div class="status-sub">Dados públicos de contratos perpétuos · atualização automática</div>
+    </section>
+
+    <section class="panel contract-panel">
+      <div class="section-heading"><div><p class="eyebrow">CONTRATO MONITORADO</p><h2 id="activeSymbol">BTCUSDT.P</h2></div><span class="live-tag">USDT PERP</span></div>
+      <div class="search-row">
+        <input id="symbolSearch" type="search" placeholder="Buscar contrato (ex.: ETH)" autocomplete="off" aria-label="Buscar contrato">
+        <button id="searchButton" class="primary-button" type="button">Buscar</button>
+        <button id="clearSearch" class="clear-button" type="button" aria-label="Limpar busca">×</button>
+      </div>
+      <div id="searchResults" class="search-results" hidden></div>
+    </section>
+
+    <section class="day-card">
+      <div><p class="eyebrow">MAIOR VOLUME DE HOJE</p><strong id="dayVolume">—</strong></div>
+      <div class="day-meta"><span id="dayTime">Aguardando dados</span><b id="dayChange">—</b></div>
+    </section>
+
+    <section class="section-block">
+      <div class="section-heading"><div><p class="eyebrow">DESTAQUES DAS ÚLTIMAS 5 DIAS</p><h2>Maiores volumes por direção</h2></div></div>
+      <div class="event-grid">
+        <article class="event-card buy-card">
+          <div class="event-title"><span class="direction-dot up"></span><h3>Maior volume · alta</h3></div>
+          <strong class="event-volume" id="buyVolume">—</strong>
+          <p class="event-time" id="buyTime">Aguardando dados</p>
+          <div class="event-details"><span>Variação <b id="buyChange">—</b></span><span>Abertura <b id="buyOpen">—</b></span><span>Fechamento <b id="buyClose">—</b></span></div>
+        </article>
+        <article class="event-card sell-card">
+          <div class="event-title"><span class="direction-dot down"></span><h3>Maior volume · baixa</h3></div>
+          <strong class="event-volume" id="sellVolume">—</strong>
+          <p class="event-time" id="sellTime">Aguardando dados</p>
+          <div class="event-details"><span>Variação <b id="sellChange">—</b></span><span>Abertura <b id="sellOpen">—</b></span><span>Fechamento <b id="sellClose">—</b></span></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel volume-panel">
+      <div class="section-heading"><div><p class="eyebrow">ÚLTIMA VELA FECHADA · 1 MIN</p><h2>Volume atual</h2></div><span class="refresh-tag">60 s</span></div>
+      <strong id="lastVolume" class="current-volume">—</strong>
+      <p id="averageVolume" class="muted">Média: aguardando dados</p>
+      <div class="meter-track"><div id="volumeMeter" class="meter-fill"></div></div>
+      <p id="volumeComparison" class="comparison">A comparação aparecerá quando os dados forem carregados.</p>
+      <div class="updated">Última verificação <b id="updatedAt">—</b></div>
+    </section>
+
+    <section class="panel settings-panel">
+      <div class="section-heading"><div><p class="eyebrow">PREFERÊNCIAS</p><h2>Alertas</h2></div></div>
+      <label class="toggle-row"><span><b>Ativar alertas</b><small>Mensagens e avisos sonoros</small></span><input id="alertsEnabled" type="checkbox" checked><i></i></label>
+      <label class="toggle-row"><span><b>Som</b><small>Toque curto ao receber um aviso</small></span><input id="soundAlert" type="checkbox" checked><i></i></label>
+      <label class="toggle-row"><span><b>Volume acima da média</b><small>Quando uma vela fechar acima do limite abaixo</small></span><input id="volumeAlert" type="checkbox" checked><i></i></label>
+      <label class="toggle-row"><span><b>Limite do volume</b><small>Vezes a média das 60 velas anteriores</small></span><select id="volumeFactor"><option value="1.5">1,5×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="5">5×</option></select></label>
+      <label class="toggle-row"><span><b>Atualização de vela</b><small>Quando uma nova vela fechar</small></span><input id="updateAlert" type="checkbox"><i></i></label>
+      <label class="toggle-row"><span><b>Falha de conexão</b><small>Quando não conseguir buscar dados</small></span><input id="failureAlert" type="checkbox" checked><i></i></label>
+      <button id="enableNotifications" class="secondary-button" type="button">Permitir notificações neste celular</button>
+    </section>
+
+    <footer><span>MONITOR VOLUME MEXC</span><span>Dados públicos · somente leitura</span></footer>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js" defer></script>
+</body>
+</html>
