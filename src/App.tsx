@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Activity, Bell, BellRing, ShieldCheck, Wifi } from 'lucide-react';
+import { Activity, Bell, BellRing, ShieldCheck, Wifi, BarChart3 } from 'lucide-react';
 import { fetchKlines, type Candle } from './data/mexc';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -9,6 +9,7 @@ type Side = 'overbought' | 'oversold';
 type Timeframe = '5m' | '15m';
 type Signal = { side: Side; timeframe: Timeframe; rsi: number; ema: number; candleTime: number; close: number };
 type AlertKey = 'overbought5' | 'overbought15' | 'oversold5' | 'oversold15';
+type AppTab = 'radar' | 'volume';
 
 const SECONDS: Record<Timeframe, number> = { '5m': 300, '15m': 900 };
 const LABELS: Record<AlertKey, string> = {
@@ -43,6 +44,7 @@ function rsiAndEma(candles: Candle[]) {
 }
 
 export default function App() {
+  const [tab, setTab] = useState<AppTab>('radar');
   const [enabled, setEnabled] = useState<Record<AlertKey, boolean>>({
     overbought5: false, overbought15: false, oversold5: false, oversold15: false
   });
@@ -179,6 +181,41 @@ export default function App() {
     return () => { cancelled = true; };
   }, [enabled, permission]);
 
+
+  useEffect(() => {
+    const handleVolumeBridge = async (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || !event.data || typeof event.data !== 'object') return;
+      const source = event.source as Window | null;
+      const reply = (data: object) => source?.postMessage(data, event.origin);
+      if (event.data.type === 'volume-monitor-request-permission') {
+        try {
+          if (Capacitor.isNativePlatform()) {
+            let p = await LocalNotifications.checkPermissions();
+            if (p.display !== 'granted') p = await LocalNotifications.requestPermissions();
+            if (p.display === 'granted') await LocalNotifications.createChannel({ id: 'volume-alerts', name: 'Alertas de volume MEXC', description: 'Alertas do monitor de volume', sound: 'default' });
+            reply({ type: 'volume-monitor-permission-result', granted: p.display === 'granted' });
+          } else if (typeof Notification !== 'undefined') {
+            const p = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+            reply({ type: 'volume-monitor-permission-result', granted: p === 'granted' });
+          } else reply({ type: 'volume-monitor-permission-result', granted: false });
+        } catch { reply({ type: 'volume-monitor-permission-result', granted: false }); }
+      }
+      if (event.data.type === 'volume-monitor-alert') {
+        const title = String(event.data.title || 'Monitor de volume MEXC').slice(0, 100);
+        const body = String(event.data.body || '').slice(0, 220);
+        try {
+          if (Capacitor.isNativePlatform()) {
+            await LocalNotifications.createChannel({ id: 'volume-alerts', name: 'Alertas de volume MEXC', description: 'Alertas do monitor de volume', sound: 'default' });
+            const p = await LocalNotifications.checkPermissions();
+            if (p.display === 'granted') await LocalNotifications.schedule({ notifications: [{ id: Math.floor(Date.now() % 2147483647), title, body, channelId: 'volume-alerts', schedule: { at: new Date(Date.now() + 500) } }] });
+          } else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification(title, { body });
+        } catch (e) { console.warn('Falha ao enviar alerta de volume', e); }
+      }
+    };
+    window.addEventListener('message', handleVolumeBridge);
+    return () => window.removeEventListener('message', handleVolumeBridge);
+  }, []);
+
   const activeCount = Object.values(enabled).filter(Boolean).length;
   const fmt = (time: number) => new Date(time * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
@@ -192,7 +229,7 @@ export default function App() {
     </button>;
   };
 
-  return <main className="radar-app">
+  return <div className="app-tabs">{tab === "radar" ? <main className="radar-app">
     <header className="radar-header">
       <div className="radar-brand"><span className="radar-logo"><Activity size={20}/></span><div><strong>CRYPTO LAB</strong><small>BTC RSI RADAR</small></div></div>
       <span className="radar-market"><i/> BTCUSDT</span>
@@ -227,5 +264,10 @@ export default function App() {
         </article>)}
     </section>
     <footer className="radar-footer">Dados públicos MEXC · Atualização a cada 20 segundos enquanto o app estiver aberto. Não executa operações.</footer>
-  </main>;
+  </main> : <section className="volume-tab"><iframe title="Monitor de volumes MEXC" src="./volume-monitor/index.html" /></section>}
+    <nav className="app-tabbar" aria-label="Navegação principal">
+      <button className={tab === 'radar' ? 'active' : ''} onClick={() => setTab('radar')}><Activity size={18}/><span>Radar RSI</span></button>
+      <button className={tab === 'volume' ? 'active' : ''} onClick={() => setTab('volume')}><BarChart3 size={18}/><span>Monitor de volumes</span></button>
+    </nav>
+  </div>;
 }
