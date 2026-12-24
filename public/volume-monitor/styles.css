@@ -1,0 +1,126 @@
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#e6edf6;background:#090d14;font-synthesis:none;text-rendering:optimizeLegibility}*{box-sizing:border-box}body{margin:0;min-width:320px;min-height:100vh;background:#090d14}.app-shell{min-height:100vh;max-width:1100px;margin:auto;padding-bottom:26px}.topbar{height:58px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1b2635;background:#0c121c}.brand,.top-actions,.market-title,.chart-heading,.chart-footer{display:flex;align-items:center}.brand{gap:9px;font-size:14px;font-weight:800;letter-spacing:.7px}.brand b{color:#28c995}.brand small{font-size:9px;color:#718198;letter-spacing:1px;margin-left:5px}.brand-mark{width:30px;height:30px;border-radius:9px;background:#12352f;color:#2bd49d;display:grid;place-items:center}.top-actions{gap:14px}.connection{font-size:11px;color:#91a0b3}.connection i,.status-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#24c88e;margin-right:5px}.icon-btn{border:1px solid #263344;background:#111a27;color:#aab8c9;border-radius:8px;width:34px;height:32px;display:grid;place-items:center}.market-bar{padding:14px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #1b2635}.market-title{gap:8px;font-size:15px}.market-title svg{color:#28c995}.market-title span{color:#8290a3;font-weight:500}.search{height:34px;display:flex;border:1px solid #263344;border-radius:7px;overflow:hidden;background:#101925}.search input{width:112px;background:transparent;border:0;outline:0;color:#e6edf6;padding:0 9px;font-size:12px}.search button{width:34px;border:0;border-left:1px solid #263344;background:#152131;color:#9eacc0}.intervals{display:flex;gap:3px}.intervals button{border:0;background:transparent;color:#8290a3;padding:7px 9px;border-radius:5px;font-size:11px}.intervals button.active{background:#17372f;color:#31d49e}.chart-section{margin:14px 12px 0;border:1px solid #202c3c;border-radius:10px;overflow:hidden;background:#0b111b}.chart-heading{height:51px;justify-content:space-between;padding:0 13px;border-bottom:1px solid #1b2635}.chart-heading>div{display:flex;flex-direction:column;gap:3px}.eyebrow{font-size:9px;letter-spacing:1px;color:#708198}.chart-heading strong{font-size:12px}.chart-wrap{height:min(58vh,510px);min-height:300px;position:relative}.chart{position:absolute;inset:0}.chart-message{position:absolute;top:12px;left:12px;color:#ff9b9b;background:#351c25;padding:8px 10px;border-radius:6px;font-size:11px}.chart-footer{height:32px;padding:0 12px;border-top:1px solid #1b2635;color:#8493a7;font-size:10px;gap:5px}.candle-countdown{margin-left:auto;display:flex;align-items:center;gap:4px;color:#8192a8;font-size:8px;letter-spacing:0;white-space:nowrap}.candle-countdown b{font-variant-numeric:tabular-nums;color:#e6edf6;font-size:9px;font-weight:500}.status-dot{width:6px;height:6px}.tool-dock{margin:14px 12px 0;padding:9px 4px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;border:1px solid #202c3c;border-radius:10px;background:#0d1520}.tool-dock button{border:0;background:transparent;color:#8291a5;display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 2px;font-size:9px}.tool-dock svg{width:18px;height:18px}.tool-dock button.selected{color:#31d49e}.disclaimer{text-align:center;color:#59687b;font-size:9px;padding:15px 8px;display:flex;flex-direction:column;gap:5px}.disclaimer a{color:#66778d;text-decoration:none;font-size:8px}.disclaimer a:hover{text-decoration:underline}@media(min-width:700px){.market-bar{padding:15px 20px}.chart-section{margin:18px 20px 0}.chart-wrap{height:560px}.tool-dock{margin:16px 20px 0}.topbar{padding:0 20px}}
+/* Barra vertical de ferramentas do gráfico */
+.chart-wrap{padding-left:0}
+.drawing-toolbar{position:absolute;z-index:5;left:7px;top:9px;bottom:9px;width:36px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px 3px;background:rgba(13,21,32,.94);border:1px solid #263344;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.28)}
+.drawing-toolbar button{width:28px;height:29px;flex:0 0 29px;display:grid;place-items:center;border:1px solid transparent;border-radius:6px;background:transparent;color:#91a1b5;padding:0}
+.drawing-toolbar button svg{width:16px;height:16px;stroke-width:1.8}
+.drawing-toolbar button:active,.drawing-toolbar button.active{background:#17372f;border-color:#24634f;color:#35d6a0}
+.drawing-toolbar button.magnet-on{background:#263b32;border-color:#35d6a0;color:#55e0ad}
+.drawing-separator{width:19px;height:1px;background:#2a3748;margin:2px 0}
+.drawing-mode{position:absolute;z-index:4;left:51px;top:13px;padding:4px 7px;border-radius:4px;background:rgba(13,21,32,.78);color:#8092a8;font-size:8px;letter-spacing:.7px;pointer-events:none}
+@media(max-width:420px){.drawing-toolbar{left:5px;width:33px;gap:4px}.drawing-toolbar button{width:26px;height:27px;flex-basis:27px}.drawing-mode{left:44px}}
+
+/* Interação real da camada de desenho e painéis inferiores */
+.drawing-layer{position:absolute;left:0;top:0;width:0;height:0;z-index:3;overflow:hidden;pointer-events:none}
+.drawing-input{position:absolute;left:0;top:0;width:0;height:0;z-index:6;touch-action:none;cursor:crosshair}
+.drawing-toolbar{z-index:8}
+.drawing-mode{z-index:7}
+.dock-panel{margin:8px 12px 0;padding:12px;border:1px solid #263344;border-radius:9px;background:#0d1520;color:#dce5ef}
+.dock-panel-head{display:flex;align-items:center;justify-content:space-between;font-size:12px}
+.dock-panel-head button,.panel-actions button{border:1px solid #304156;border-radius:6px;background:#142131;color:#aebdd0;padding:6px 9px;font-size:10px}
+.dock-panel-content{display:flex;flex-direction:column;gap:9px;margin-top:10px;font-size:11px}
+.dock-panel-content p{margin:0;color:#9cacc0}
+.dock-panel-content small{color:#78899f;font-size:9px}
+.dock-panel-content input[type=range]{width:100%;accent-color:#31d49e}
+.panel-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.panel-actions span{margin-left:auto;color:#9cacc0;font-variant-numeric:tabular-nums}
+.indicator-row{display:flex;justify-content:space-between;align-items:center;padding:8px;border:1px solid #253246;border-radius:6px}
+.indicator-row badge{font-size:9px;color:#d8b76a}
+.dock-panel-content textarea{width:100%;min-height:130px;resize:vertical;border:1px solid #304156;border-radius:7px;background:#080e17;color:#b8e3ce;padding:9px;font:11px/1.5 ui-monospace,monospace}
+
+/* Fullscreen chart and functional settings panel */
+.chart-section:fullscreen{width:100vw;height:100vh;margin:0;border:0;border-radius:0;background:#0b111b;display:flex;flex-direction:column}
+.chart-section:fullscreen .chart-wrap{height:auto;min-height:0;flex:1}
+.chart-section:fullscreen .chart-heading{flex:0 0 51px}
+.chart-section:fullscreen .chart-footer{flex:0 0 32px}
+.chart-section.chart-fullscreen{height:100vh}
+.setting-row{display:flex;align-items:center;gap:9px;color:#c4d0df}
+.setting-row input{accent-color:#31d49e;width:16px;height:16px}
+
+/* Assistente de diagnóstico */
+.assistant-panel{display:flex;flex-direction:column;gap:12px}.assistant-consent{display:flex;align-items:flex-start;gap:8px;color:#aab8c9;font-size:11px;line-height:1.5}.assistant-consent input{margin-top:2px;accent-color:#28c995}.assistant-send{display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 14px;border:1px solid #24634f;border-radius:7px;background:#17372f;color:#35d6a0;font-weight:700}.assistant-send:disabled{opacity:.45}.assistant-error{padding:10px;border:1px solid #63333b;border-radius:7px;background:#351c25;color:#ffb1b1;font-size:11px}.assistant-report{padding:12px;border:1px solid #2b5949;border-radius:8px;background:#0e211d;color:#dce9e4;font-size:12px;line-height:1.6;white-space:pre-wrap}.assistant-report p{margin:7px 0 0}
+
+
+/* Layout imersivo: o gráfico passa a ocupar a tela principal, com navegação fixa. */
+html,body,#root{height:100%;min-height:0}
+body{overflow:hidden}
+.app-shell{width:100%;max-width:none;height:100dvh;min-height:0;margin:0;padding:0 0 calc(58px + env(safe-area-inset-bottom));display:flex;flex-direction:column;overflow:hidden}
+.topbar{height:46px;min-height:46px;flex:0 0 46px;padding:0 12px}
+.market-bar{min-height:48px;flex:0 0 auto;gap:8px;padding:7px 10px}
+.market-title{font-size:13px;white-space:nowrap}
+.search{height:31px;margin-left:auto}
+.search input{width:88px}
+.intervals{gap:0}
+.intervals button{padding:6px 7px;font-size:10px}
+.chart-section{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;margin:0;border:0;border-top:1px solid #202c3c;border-radius:0;overflow:hidden}
+.chart-heading{height:38px;min-height:38px;flex:0 0 38px;padding:0 10px}
+.chart-heading .eyebrow{font-size:8px}
+.chart-heading strong{font-size:11px}
+.chart-wrap{height:auto;min-height:0;flex:1 1 auto}
+.chart-footer{height:24px;min-height:24px;flex:0 0 24px;padding:0 9px;font-size:9px}
+.tool-dock{position:fixed;z-index:30;left:0;right:0;bottom:0;height:calc(58px + env(safe-area-inset-bottom));min-height:58px;margin:0;padding:5px 4px calc(5px + env(safe-area-inset-bottom));grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;border:0;border-top:1px solid #263344;border-radius:0;background:rgba(10,16,25,.98);backdrop-filter:blur(12px)}
+.tool-dock button{justify-content:center;gap:3px;padding:4px 1px;font-size:8px}
+.tool-dock button svg{width:17px;height:17px}
+.dock-panel{position:fixed;z-index:29;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));max-height:48dvh;overflow:auto;margin:0;padding:12px 12px 16px;border-radius:12px 12px 0 0;border-bottom:0;box-shadow:0 -12px 30px rgba(0,0,0,.38)}
+.disclaimer{display:none}
+.chart-section:fullscreen{height:100dvh;min-height:0}
+@media(min-width:700px){
+  .app-shell{max-width:none;padding-bottom:66px}
+  .topbar{padding:0 18px}
+  .market-bar{padding:8px 18px}
+  .chart-section{margin:0}
+  .tool-dock{left:50%;right:auto;width:min(720px,100%);transform:translateX(-50%);border-left:1px solid #263344;border-right:1px solid #263344;border-radius:12px 12px 0 0}
+  .dock-panel{left:50%;right:auto;width:min(720px,100%);transform:translateX(-50%);border-left:1px solid #263344;border-right:1px solid #263344}
+}
+@media(max-width:390px){
+  .market-bar{gap:5px;padding-left:7px;padding-right:7px}
+  .market-title{gap:5px;font-size:12px}
+  .search input{width:66px;padding:0 6px}
+  .intervals button{padding:6px 5px;font-size:9px}
+}
+
+
+/* CoinGlass Legend como gráfico principal e monitor de volume separado */
+.chart-hidden{display:none!important}
+.coinglass-view{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;background:#080e17;overflow:hidden}
+.coinglass-toolbar{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-bottom:1px solid #263344;background:#0d1520;color:#e5edf6}
+.coinglass-toolbar>div:first-child{display:flex;flex-direction:column;gap:3px;min-width:0}
+.coinglass-toolbar strong{font-size:12px}.coinglass-toolbar small{font-size:9px;color:#8798ad}
+.coinglass-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.coinglass-actions button,.coinglass-actions a,.internal-fallback-bar button{border:1px solid #34465d;border-radius:6px;background:#172536;color:#dce7f4;padding:7px 8px;font-size:9px;text-decoration:none;white-space:nowrap}
+.coinglass-frame{display:block;width:100%;height:100%;min-height:0;flex:1;border:0;background:#080e17}
+.coinglass-note{padding:5px 9px;color:#8798ad;background:#0d1520;font-size:9px;line-height:1.4;border-top:1px solid #263344}
+.internal-fallback-bar{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#101b29;color:#aebdd0;font-size:10px}
+.volume-monitor{flex:1;min-height:0;overflow:auto;padding:12px 12px calc(76px + env(safe-area-inset-bottom));background:#0b111b;color:#dce5ef}
+.volume-monitor-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0 14px}
+.volume-monitor-heading>div{display:flex;flex-direction:column;gap:4px}.volume-monitor-heading strong{font-size:16px}.volume-monitor-heading>span{font-size:10px;color:#91a2b7}
+.volume-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.volume-summary article{min-width:0;padding:10px 8px;border:1px solid #263548;border-radius:8px;background:#101b29}
+.volume-summary small{display:block;min-height:25px;color:#91a2b7;font-size:9px;line-height:1.3}
+.volume-summary strong{display:block;margin-top:5px;font-size:13px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.volume-list{margin-top:14px;border:1px solid #263548;border-radius:8px;overflow:hidden}
+.volume-list-head,.volume-list-row{display:grid;grid-template-columns:1.1fr 1fr .8fr;gap:6px;align-items:center;padding:10px 9px}
+.volume-list-head{background:#142131;color:#8294aa;font-size:8px;letter-spacing:.5px}
+.volume-list-row{border-top:1px solid #202d3d;font-size:10px;font-variant-numeric:tabular-nums}
+.volume-list-row strong{font-size:10px;text-align:right}.volume-list-row>span:last-child{text-align:right}
+.volume-up{color:#28c995}.volume-down{color:#f06b75}
+.volume-footnote{display:block;margin-top:12px;color:#8294aa;font-size:9px;line-height:1.5}
+.tool-dock{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tool-dock button{font-size:10px;gap:5px}
+@media(max-width:390px){.coinglass-toolbar{align-items:flex-start;flex-direction:column}.coinglass-actions{width:100%}.coinglass-actions>*{flex:1;text-align:center}.volume-summary{gap:5px}.volume-summary article{padding:8px 6px}.volume-summary strong{font-size:11px}}
+
+
+/* Radar BTC RSI PRO */
+html,body,#root{width:100%;height:100%;min-height:100%;margin:0}
+body{overflow:auto;background:#080d15}
+.radar-app{width:100%;max-width:760px;min-height:100dvh;margin:0 auto;padding:0 0 calc(24px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% -20%,#15283a 0%,#0a111c 46%,#080d15 100%);color:#e7eef8}
+.radar-header{height:62px;padding:0 17px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1d2a3a;background:rgba(9,15,24,.9)}
+.radar-brand{display:flex;align-items:center;gap:10px}.radar-logo{width:35px;height:35px;display:grid;place-items:center;border-radius:10px;background:#12362f;color:#35d6a0}.radar-brand div{display:flex;flex-direction:column;gap:2px}.radar-brand strong{font-size:13px;letter-spacing:.8px}.radar-brand small{font-size:9px;color:#7f91a8;letter-spacing:1.2px}
+.radar-market{display:flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #263548;border-radius:20px;color:#cbd7e6;font-size:11px}.radar-market i{width:7px;height:7px;border-radius:50%;background:#2bd49d;box-shadow:0 0 9px #2bd49d}
+.radar-intro{padding:27px 18px 19px}.radar-kicker{font-size:9px;letter-spacing:1.6px;color:#7890aa}.radar-intro h1{margin:7px 0 5px;font-size:29px;letter-spacing:-.7px}.radar-intro p{margin:0;color:#9aabc0;font-size:12px;line-height:1.5}.radar-status{display:flex;align-items:center;gap:7px;margin-top:16px;color:#8fa2b9;font-size:10px}.radar-status svg{color:#36c99b}
+.radar-section{padding:17px 17px 3px}.radar-section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.radar-section-title h2,.radar-history-title h2{margin:0;font-size:15px}.condition-red,.condition-green{font-size:9px;padding:5px 7px;border-radius:5px;white-space:nowrap}.condition-red{color:#ff9299;background:#381e27}.condition-green{color:#5ce0b2;background:#12352e}
+.radar-buttons{display:grid;grid-template-columns:1fr 1fr;gap:9px}.radar-toggle{min-height:75px;display:flex;align-items:center;gap:9px;padding:11px 9px;border:1px solid #29394c;border-radius:10px;background:linear-gradient(145deg,#121e2c,#0e1723);color:#cbd7e6;text-align:left;cursor:pointer}.radar-toggle:active{transform:scale(.985)}.toggle-icon{width:33px;height:33px;flex:0 0 33px;display:grid;place-items:center;border-radius:9px;background:#1d2a3a;color:#8da1b8}.toggle-copy{display:flex;flex-direction:column;gap:4px;min-width:0}.toggle-copy strong{font-size:11px}.toggle-copy small{font-size:9px;color:#8294aa}.toggle-state{margin-left:auto;font-size:8px;letter-spacing:.4px;color:#71839a;white-space:nowrap}.radar-toggle.is-on-red{border-color:#a34450;background:linear-gradient(145deg,#351d27,#17151e)}.is-on-red .toggle-icon{background:#542631;color:#ff858e}.is-on-red .toggle-state{color:#ff9aa1}.radar-toggle.is-on-green{border-color:#26785e;background:linear-gradient(145deg,#12372f,#121e25)}.is-on-green .toggle-icon{background:#18513f;color:#54e1ae}.is-on-green .toggle-state{color:#5ce0b2}
+.radar-info{margin:20px 17px 0;padding:14px;border:1px solid #26374a;border-radius:10px;background:rgba(15,25,38,.9)}.radar-info-head{display:flex;align-items:center;gap:8px;font-size:12px}.radar-info-head svg{color:#40c99d}.radar-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:13px}.radar-metrics span{display:flex;flex-direction:column;gap:5px;color:#7f91a7;font-size:9px}.radar-metrics b{color:#dce6f2;font-size:12px}.radar-info p{margin:13px 0 8px;color:#9aabc0;font-size:10px;line-height:1.6}.radar-info>small{color:#71859d;font-size:9px}
+.radar-history{padding:21px 17px 0}.radar-history-title{display:flex;align-items:center;justify-content:space-between;gap:8px}.radar-history-title span{font-size:9px;color:#778aa2}.radar-empty{margin-top:11px;padding:18px 12px;border:1px dashed #2b3b4e;border-radius:9px;color:#b8c6d8;font-size:11px;text-align:center}.radar-empty small{display:block;margin-top:6px;color:#778aa0;font-size:9px;line-height:1.5}.signal-row{display:flex;align-items:center;gap:10px;padding:12px 3px;border-bottom:1px solid #1d2a3a}.signal-dot{width:8px;height:8px;border-radius:50%;flex:0 0 8px}.signal-dot.red{background:#f06470}.signal-dot.green{background:#35d6a0}.signal-row div{display:flex;flex-direction:column;gap:4px;min-width:0}.signal-row strong{font-size:10px}.signal-row small{font-size:9px;color:#8799ae}.signal-row>b{margin-left:auto;font-size:10px;font-variant-numeric:tabular-nums}
+.radar-footer{padding:22px 18px 10px;color:#62758d;font-size:9px;line-height:1.5;text-align:center}
+@media(max-width:370px){.radar-toggle{gap:6px;padding:9px 6px}.toggle-state{font-size:7px}.toggle-copy strong{font-size:10px}.condition-red,.condition-green{font-size:8px}}
