@@ -86,10 +86,30 @@ async function runRadar(env) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/health") {
       return Response.json({ service: "CRYPTO LAB RSI Radar", status: "online", schedule: "*/5 * * * *", market: "BTCUSDT", timeframes: ["5m", "15m"] });
+    }
+    // Temporary one-time test endpoint. It is removed immediately after verification.
+    if (url.pathname === "/test-telegram" && request.method === "GET") {
+      if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID || !env.RSI_STATE ||
+          url.searchParams.get("chat_id") !== env.TELEGRAM_CHAT_ID) {
+        return new Response("Not found", { status: 404 });
+      }
+      const lockKey = "temporary:telegram-test-sent";
+      const alreadySent = await env.RSI_STATE.get(lockKey);
+      if (alreadySent) return new Response("Teste já utilizado.", { status: 409 });
+      await env.RSI_STATE.put(lockKey, "sending", { expirationTtl: 3600 });
+      try {
+        await sendTelegram(env, "CRYPTO LAB — teste do Telegram concluído.\nConexão do bot confirmada.");
+        await env.RSI_STATE.put(lockKey, "sent", { expirationTtl: 3600 });
+        return Response.json({ ok: true, message: "Mensagem de teste enviada." });
+      } catch (error) {
+        await env.RSI_STATE.delete(lockKey);
+        console.error("Falha no teste do Telegram:", error.message);
+        return new Response("Falha no envio do Telegram.", { status: 502 });
+      }
     }
     return new Response("Not found", { status: 404 });
   },
