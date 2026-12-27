@@ -93,11 +93,7 @@ export default {
     if (url.pathname === "/health") {
       return Response.json({ service: "CRYPTO LAB RSI Radar", status: "online", schedule: "*/5 * * * *", market: "BTCUSDT", timeframes: ["5m", "15m"] });
     }
-    // Temporary one-time test endpoint. It is removed immediately after verification.
-    if (url.pathname === "/test-telegram" && request.method === "GET") {
-      if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID || !env.RSI_STATE ||
-          url.searchParams.get("chat_id") !== env.TELEGRAM_CHAT_ID) {
-        return new Response("Not found", { status: 404 });
+    return new Response("Not found", { status: 404 });
       }
       const lockKey = "temporary:telegram-test-sent";
       const alreadySent = await env.RSI_STATE.get(lockKey);
