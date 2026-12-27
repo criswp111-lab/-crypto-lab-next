@@ -94,24 +94,6 @@ export default {
       return Response.json({ service: "CRYPTO LAB RSI Radar", status: "online", schedule: "*/5 * * * *", market: "BTCUSDT", timeframes: ["5m", "15m"] });
     }
     return new Response("Not found", { status: 404 });
-      }
-      const lockKey = "temporary:telegram-test-sent";
-      const alreadySent = await env.RSI_STATE.get(lockKey);
-      if (alreadySent) return new Response("Teste já utilizado.", { status: 409 });
-      await env.RSI_STATE.put(lockKey, "sending", { expirationTtl: 3600 });
-      try {
-        await sendTelegram(env, "CRYPTO LAB — teste do Telegram concluído.\nConexão do bot confirmada.");
-        await env.RSI_STATE.put(lockKey, "sent", { expirationTtl: 3600 });
-        return Response.json({ ok: true, message: "Mensagem de teste enviada." });
-      } catch (error) {
-        await env.RSI_STATE.delete(lockKey);
-        const detail = String(error && error.message ? error.message : "erro desconhecido")
-          .replace(/[\\r\\n]/g, " ").slice(0, 240);
-        console.error("Falha no teste do Telegram:", detail);
-        return Response.json({ ok: false, error: detail }, { status: 502 });
-      }
-    }
-    return new Response("Not found", { status: 404 });
   },
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(runRadar(env).catch(error => console.error("Radar RSI:", error.message)));
