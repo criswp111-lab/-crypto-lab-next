@@ -46,9 +46,11 @@ async function sendTelegram(env, text) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text, disable_web_page_preview: true })
   });
-  if (!response.ok) throw new Error("Telegram HTTP " + response.status);
-  const result = await response.json();
-  if (!result.ok) throw new Error("Telegram recusou o envio");
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || !body.ok) {
+    const detail = typeof body.description === "string" ? body.description : "sem descrição retornada";
+    throw new Error("Telegram HTTP " + response.status + ": " + detail);
+  }
 }
 
 async function runRadar(env) {
@@ -107,8 +109,10 @@ export default {
         return Response.json({ ok: true, message: "Mensagem de teste enviada." });
       } catch (error) {
         await env.RSI_STATE.delete(lockKey);
-        console.error("Falha no teste do Telegram:", error.message);
-        return new Response("Falha no envio do Telegram.", { status: 502 });
+        const detail = String(error && error.message ? error.message : "erro desconhecido")
+          .replace(/[\\r\\n]/g, " ").slice(0, 240);
+        console.error("Falha no teste do Telegram:", detail);
+        return Response.json({ ok: false, error: detail }, { status: 502 });
       }
     }
     return new Response("Not found", { status: 404 });
