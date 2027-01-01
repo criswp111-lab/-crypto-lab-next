@@ -110,9 +110,11 @@ export default{
   const url=new URL(request.url);
   if(url.pathname==="/health")return Response.json({service:"CRYPTO LAB RSI Radar",status:"online",schedule:"*/5 * * * *",market:"BTCUSDT + até 2 extras",timeframes:["5m","15m","1h"],commands:["add","remover","moedas","status","pausar","ativar"]});
   if(url.pathname==="/setup-webhook"&&request.method==="GET"){
-   if(!env.TELEGRAM_WEBHOOK_SECRET||url.searchParams.get("key")!==env.TELEGRAM_WEBHOOK_SECRET)return new Response("Unauthorized",{status:401});
+   if(!env.WEBHOOK_SETUP_KEY||url.searchParams.get("key")!==env.WEBHOOK_SETUP_KEY)return new Response("Unauthorized",{status:401});
+   if(await env.RSI_STATE.get("webhook:setup-used"))return new Response("Setup already completed",{status:410});
    const r=await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/setWebhook",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:url.origin+"/telegram",secret_token:env.TELEGRAM_WEBHOOK_SECRET,allowed_updates:["message"],drop_pending_updates:false})});
    const b=await r.json().catch(()=>({}));if(!r.ok||!b.ok)return Response.json({ok:false,description:b.description||"Falha ao configurar webhook"},{status:502});
+   await env.RSI_STATE.put("webhook:setup-used","1");
    return Response.json({ok:true,message:"Telegram conectado ao CRYPTO LAB. Envie /ajuda no bot."});
   }
   if(url.pathname==="/telegram"&&request.method==="POST"){
