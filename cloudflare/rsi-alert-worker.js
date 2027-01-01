@@ -16,7 +16,8 @@ function calculateRsiEma(closes){
  return{rsi:values.at(-1),ema};
 }
 async function fetchClosedCandles(symbol,interval,seconds){
- const url=new URL(MEXC);url.search=new URLSearchParams({symbol,interval,limit:"300"}).toString();
+ const url=new URL(MEXC);const apiInterval=interval==="1h"?"60m":interval;
+ url.search=new URLSearchParams({symbol,interval:apiInterval,limit:"300"}).toString();
  const response=await fetch(url,{headers:{Accept:"application/json"}});
  if(!response.ok)throw new Error("MEXC HTTP "+response.status+" ("+symbol+" "+interval+")");
  const rows=await response.json();if(!Array.isArray(rows))throw new Error("Resposta MEXC inválida");
