@@ -87,9 +87,9 @@ async function runVolumeRadar(env){
  try{history=JSON.parse(raw);if(!Array.isArray(history))throw new Error("invalid");}
  catch{throw new Error("Histórico de volume salvo inválido; não foi sobrescrito");}
  const lastTime=history.reduce((m,c)=>Math.max(m,Number(c.time)||0),0);
- const incoming=await fetchVolumeRange(Math.max(now-VOLUME_DAYS*86400,lastTime+VOLUME_MINUTE),now);
+ const incoming=await fetchVolumeRange(Math.max(now-VOLUME_DAYS*86400,lastTime-20*VOLUME_MINUTE),now);
  const seen=new Set(history.map(c=>Number(c.time)));
- const fresh=incoming.filter(c=>!seen.has(c.time)&&c.time>lastTime).sort((a,b)=>a.time-b.time);
+ const fresh=incoming.filter(c=>!seen.has(c.time)).sort((a,b)=>a.time-b.time);
  const cutoff=now-VOLUME_DAYS*86400;
  const previous=history.filter(c=>Number(c.time)>=cutoff);
  const previousMax=previous.reduce((m,c)=>Math.max(m,Number(c.volume)||0),0);
@@ -173,7 +173,7 @@ async function handleCommand(env,message){
 export default{
  async fetch(request,env){
   const url=new URL(request.url);
-  if(url.pathname==="/health")return Response.json({service:"CRYPTO LAB RSI Radar",status:"online",schedule:"*/5 * * * *",market:"BTCUSDT + até 2 extras",timeframes:["5m","15m","1h"],commands:["add","remover","moedas","status","pausar","ativar"]});
+  if(url.pathname==="/health")return Response.json({service:"CRYPTO LAB RSI Radar",status:"online",schedule:"*/5 * * * *",market:"BTCUSDT + até 2 extras",timeframes:["5m","15m","1h"],volumeMonitor:{market:"BTC_USDT",type:"perpetual USDT",candle:"1m",historyDays:5,checkEveryMinutes:15},commands:["add","remover","moedas","status","pausar","ativar"]});
   if(url.pathname==="/setup-webhook"&&request.method==="GET"){
    if(!env.WEBHOOK_SETUP_KEY||url.searchParams.get("key")!==env.WEBHOOK_SETUP_KEY)return new Response("Unauthorized",{status:401});
    if(await env.RSI_STATE.get("webhook:setup-used"))return new Response("Setup already completed",{status:410});
