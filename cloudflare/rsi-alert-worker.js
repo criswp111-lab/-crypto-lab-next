@@ -41,6 +41,70 @@ async function pauseRadar(env,s,t){
  const candles=await fetchClosedCandles(s,t.interval,t.seconds);if(!candles.length)throw new Error("Sem candle fechado disponível para "+s+" "+t.interval);
  await env.RSI_STATE.put(pauseKey(s,t.interval),JSON.stringify({remaining:PAUSE_CANDLES,lastCandleTime:candles.at(-1).time}),{expirationTtl:1209600});
 }
+
+const VOLUME_API="https://monitor-volume-status.criswp111.workers.dev";
+const VOLUME_SYMBOL="BTC_USDT",VOLUME_KEY="volume:BTC_USDT:rolling5d",VOLUME_WINDOW_KEY="volume:BTC_USDT:last-window";
+const VOLUME_MINUTE=60,VOLUME_DAYS=5,VOLUME_CHUNK=1800;
+function normalizeVolumeCandles(data){
+ if(!data||!Array.isArray(data.time))return [];
+ return data.time.map((t,i)=>({time:Number(t),volume:Number(data.vol?.[i]),open:Number(data.open?.[i]),close:Number(data.close?.[i]),amount:Number(data.amount?.[i]??0)}))
+  .filter(c=>Number.isFinite(c.time)&&Number.isFinite(c.volume)&&c.volume>=0&&Number.isFinite(c.open)&&Number.isFinite(c.close));
+}
+async function fetchVolumeRange(start,end){
+ const url=VOLUME_API+"/kline/"+VOLUME_SYMBOL+"?interval=Min1&start="+Math.floor(start)+"&end="+Math.floor(end);
+ const response=await fetch(url,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(15000)});
+ if(!response.ok)throw new Error("Volume Worker HTTP "+response.status);
+ const json=await response.json();
+ if(json.success===false||!json.data)throw new Error(json.error||"Resposta inválida do monitor de volume");
+ return normalizeVolumeCandles(json.data).filter(c=>c.time+VOLUME_MINUTE<=Math.floor(Date.now()/1000));
+}
+async function seedVolumeHistory(now){
+ const start=now-VOLUME_DAYS*86400,all=[];
+ for(let cursor=start;cursor<now;cursor+=VOLUME_CHUNK*VOLUME_MINUTE){
+  const end=Math.min(now,cursor+VOLUME_CHUNK*VOLUME_MINUTE);
+  all.push(...await fetchVolumeRange(cursor,end));
+ }
+ const unique=new Map(all.map(c=>[c.time,c]));
+ return [...unique.values()].filter(c=>c.time>=start).sort((a,b)=>a.time-b.time);
+}
+async function runVolumeRadar(env){
+ if(!env.RSI_STATE||!env.TELEGRAM_BOT_TOKEN||!env.TELEGRAM_CHAT_ID)return;
+ const now=Math.floor(Date.now()/1000);
+ // O cron continua a cada 5 min; o volume só é processado após fechar cada bloco de 15 min.
+ const closedWindow=Math.floor((now-300)/900)*900;
+ const lastWindow=Number(await env.RSI_STATE.get(VOLUME_WINDOW_KEY)||0);
+ if(closedWindow<=lastWindow)return;
+ const raw=await env.RSI_STATE.get(VOLUME_KEY);
+ if(!raw){
+  const history=await seedVolumeHistory(now);
+  if(!history.length)throw new Error("Histórico inicial de velas de 1 minuto indisponível");
+  await env.RSI_STATE.put(VOLUME_KEY,JSON.stringify(history),{expirationTtl:1209600});
+  await env.RSI_STATE.put(VOLUME_WINDOW_KEY,String(closedWindow),{expirationTtl:1209600});
+  console.log("Monitor volume BTC inicializado:",history.length,"velas");
+  return;
+ }
+ let history;
+ try{history=JSON.parse(raw);if(!Array.isArray(history))throw new Error("invalid");}
+ catch{throw new Error("Histórico de volume salvo inválido; não foi sobrescrito");}
+ const lastTime=history.reduce((m,c)=>Math.max(m,Number(c.time)||0),0);
+ const incoming=await fetchVolumeRange(Math.max(now-VOLUME_DAYS*86400,lastTime+VOLUME_MINUTE),now);
+ const seen=new Set(history.map(c=>Number(c.time)));
+ const fresh=incoming.filter(c=>!seen.has(c.time)&&c.time>lastTime).sort((a,b)=>a.time-b.time);
+ const cutoff=now-VOLUME_DAYS*86400;
+ const previous=history.filter(c=>Number(c.time)>=cutoff);
+ const previousMax=previous.reduce((m,c)=>Math.max(m,Number(c.volume)||0),0);
+ const best=fresh.reduce((m,c)=>!m||c.volume>m.volume?c:m,null);
+ const merged=[...previous,...fresh].filter(c=>c.time>=cutoff).sort((a,b)=>a.time-b.time);
+ const compact=merged.map(c=>({time:c.time,volume:c.volume,open:c.open,close:c.close,amount:c.amount}));
+ await env.RSI_STATE.put(VOLUME_KEY,JSON.stringify(compact),{expirationTtl:1209600});
+ await env.RSI_STATE.put(VOLUME_WINDOW_KEY,String(closedWindow),{expirationTtl:1209600});
+ if(best&&best.volume>previousMax){
+  const change=best.open?((best.close-best.open)/best.open)*100:0;
+  const volume=best.amount>0?best.amount.toLocaleString("pt-BR",{maximumFractionDigits:0})+" USDT":best.volume.toLocaleString("pt-BR",{maximumFractionDigits:0})+" contratos";
+  await sendTelegram(env,["CRYPTO LAB · NOVO RECORDE DE VOLUME","BTCUSDT.P · contrato perpétuo MEXC","Maior volume em uma vela de 1 minuto nos últimos 5 dias","Volume: "+volume,"Variação da vela: "+(change>=0?"+":"")+change.toFixed(3)+"%","Horário: "+new Date(best.time*1000).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})].join("\n"));
+ }
+}
+
 async function runRadar(env){
  if(!env.TELEGRAM_BOT_TOKEN||!env.TELEGRAM_CHAT_ID||!env.RSI_STATE)return;
  const symbols=await getSymbols(env);
@@ -125,5 +189,5 @@ export default{
   }
   return new Response("Not found",{status:404});
  },
- async scheduled(controller,env,ctx){ctx.waitUntil(runRadar(env).catch(e=>console.error("Radar RSI:",e.message)));}
+ async scheduled(controller,env,ctx){ctx.waitUntil(Promise.all([runRadar(env).catch(e=>console.error("Radar RSI:",e.message)),runVolumeRadar(env).catch(e=>console.error("Monitor volume BTC:",e.message))]));}
 };
